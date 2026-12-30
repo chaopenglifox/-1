@@ -1,0 +1,41 @@
+/* 小红圈网页原型 · 桌面宽屏布局（仅 >=1024px 生效；<1024px 手机/平板保持原样，不改业务逻辑） */
+@media (min-width:1024px){
+  /* 1) 外壳：480px -> 1200px，去掉 880px 高度上限，上下各留 12px，保持圆角与阴影，由 body flex 居中 */
+  .app{width:100%;max-width:1200px;height:calc(100vh - 24px);height:calc(100dvh - 24px);border-radius:var(--radius-lg);box-shadow:var(--shadow-shell)}
+
+  /* 2) 顶栏与滚动区：左右留白加大，.feed 与 .stickblock 同为 .scroll 直接子元素、同宽对齐 */
+  .topbar{padding:18px 28px 10px}
+  .scroll{padding:0 24px 84px}
+
+  /* 3) 类别图标网格：自动适配列数（服务类 9 个图标正好一行，二手 4 类时 4 列撑满） */
+  .catgrid2{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:16px 12px;padding:8px 0 12px}
+  .cic{width:48px;height:48px;font-size:18px}
+  .cin{font-size:12.5px}
+
+  /* 4) 商品瀑布流：把 #feed 下两个 .col 拆开，卡片按 4 列网格排布（任务 .tlist / 空状态不受影响） */
+  #feed:has(> .col){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+  #feed:has(> .col) > .col{display:contents}
+  .feed{padding-bottom:16px}
+
+  /* 4b) 类别页「为你推荐」：.recfeed 同样拆成 4 列 */
+  .recfeed:has(> .col){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+  .recfeed:has(> .col) > .col{display:contents}
+
+  /* 5) 任务列表：单列 -> 2 列 */
+  #feed > .tlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+
+  /* 6) 底部悬浮导航：不铺满 1200px，居中限宽 560px；底部渐隐与它同宽同位置 */
+  .tabbar2{left:50%;right:auto;transform:translateX(-50%);width:min(calc(100% - 56px),560px)}
+  .fadebottom{left:50%;right:auto;transform:translateX(-50%);width:min(calc(100% - 56px),560px)}
+
+  /* 7) 弹层：最大宽 680px 并水平居中，仍贴底、仍盖在 .overlay 之上 */
+  .sheet{left:0;right:0;margin:0 auto;max-width:680px}
+
+  /* 8) 聊天 / 发布服务 / 发布二手页：居中限宽 720px，保留原 top/bottom/z-index；.imgview 不在此列，仍铺满 .app */
+  .chatpage,.svcpage,.pubpage{left:50%;right:auto;transform:translateX(-50%);width:min(100%,720px);box-shadow:0 0 0 100vmax rgba(30,26,23,.35)}
+
+  /* 9) 宽屏细节微调（纯视觉） */
+  .rechead b{font-size:20px}
+  .sh-price{font-size:28px}
+  .sheet{padding:20px 26px 24px}
+}

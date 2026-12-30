@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F3ED">
+<title>小红圈 · 主界面原型</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/detail.css">
+<link rel="stylesheet" href="css/chat.css">
+<link rel="stylesheet" href="css/publish.css">
+<link rel="stylesheet" href="css/desktop.css">
+</head>
+<body>
+<div class="app">
+  <div class="scr">
+    <div class="pullind" id="pullind">下拉刷新</div>
+
+    <div class="topbar" id="topbar">
+      <div class="topline">
+        <div class="logo"><span class="logoimg"></span><div><div class="logoname">小红圈</div><div class="logosub">新的时代，新的远航</div></div></div>
+        <div class="toprights"><span class="topright" id="placepill">全澳 <b>▾</b></span></div>
+      </div>
+      <div class="search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="kw" placeholder="搜索服务、技能或关键词" autocomplete="off">
+        <span id="kwclr">✕</span>
+      </div>
+    </div>
+
+    <div class="scroll" id="scroll">
+      <div class="fademask"></div>
+      <div class="stickblock">
+        <div class="seg"><div class="s on" data-k="service">服务</div><div class="s" data-k="item">二手物品</div><div class="s" data-k="task">任务</div></div>
+        <div class="filterrow"><span class="catcrumb" id="catcrumb"></span><span class="cap" id="sortpill">排序 <b>▾</b></span></div>
+      </div>
+      <div class="feed" id="feed"></div>
+    </div>
+
+    <div class="fadebottom"></div>
+    <div class="tabbar2">
+      <div class="glow"></div>
+      <div class="tab on" data-page="home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>首页</span></div>
+      <div class="tab" data-page="orders"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg><span>订单</span></div>
+      <div class="plus" id="publish">＋</div>
+      <div class="tab" data-page="messages"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-3.5 3.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M8 11h8"/></svg><span>消息</span></div>
+      <div class="tab" data-page="profile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.3 3.6-5 8-5s8 1.7 8 5"/></svg><span>我的</span></div>
+    </div>
+
+    <!-- 发布服务页（清洁 / 其它类目 / 房屋租赁） -->
+    <div class="svcpage" id="svcpage">
+      <div class="pubhead"><span class="pubback" id="svcback">✕</span><b id="svctitle">发布服务</b><button class="pubgo" id="svcgo" style="display:none">发布</button></div>
+      <div class="pubbody" id="svcbody"></div>
+    </div>
+
+    <!-- 发布二手物品页 -->
+    <div class="pubpage" id="pubpage">
+      <div class="pubhead"><span class="pubback" id="pubback">✕</span><b>发布二手物品</b><span class="pubstep" id="pubdraft">存草稿</span><button class="pubgo" id="pubgo">发布</button></div>
+      <div class="pubbody" id="pubbody"></div>
+    </div>
+
+    <!-- 预约对话 -->
+    <div class="chatpage" id="chatpage">
+      <div class="chathead"><span class="back" id="chatback">←</span><b id="chat-name">服务者</b><div class="role" id="chatrole"><span class="on" data-role="buyer">买家</span><span data-role="seller">发布者</span></div></div>
+      <div class="intent" id="chat-intent"></div>
+      <div class="chatmsgs" id="chat-msgs"></div>
+      <div class="chatinput"><input id="chat-text" placeholder="输入消息…"><button id="chat-send">发送</button></div>
+      <div class="chatact"><button class="sh-btn" id="chat-action">下单</button></div>
+    </div>
+
+    <!-- 图片查看层 -->
+    <div class="imgview" id="imgview"><span class="imgview-x" id="imgview-x">✕</span><img id="imgview-img" src="" alt=""></div>
+
+    <div class="overlay" id="overlay" data-close></div>
+
+    <!-- 详情 -->
+    <div class="sheet" id="sheet-detail"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2" id="dt-title">退租清洁 · 自带工具</div>
+      <div class="sh-pv" id="dt-prov">周师傅 · 已完成 38 单</div>
+      <div id="dt-desc-sec">
+        <div class="sh-sec">详情描述</div><div class="sh-desc" id="dt-desc">自带全套工具和清洁剂。退租清洁如果中介验收不通过，免费回来重做一次。</div>
+        <div class="dt-photos" id="dt-photos"></div>
+      </div>
+      <div class="sh-sec">服务范围</div><div class="sh-pv" id="dt-area">Waterloo 周边 10 km ›</div>
+      <div class="sh-sec">服务规格</div><div id="dt-spec"><div class="sh-pv">无</div></div>
+      <div class="sh-sec">加价项</div><div id="dt-addons"><div class="sh-pv">无</div></div>
+      <div class="sh-sec">价格</div><div class="sh-price" id="dt-price">A$220</div>
+      <button class="sh-btn" data-go="chat">预约</button>
+    </div>
+
+    <!-- 发布入口 -->
+    <div class="sheet" id="sheet-publish"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2">发布到小红圈</div>
+      <div class="sh-pubrow" data-go="publish-service">发布服务 <span>›</span></div>
+      <div class="sh-pubrow" data-go="publish-task">发布任务 <span>›</span></div>
+      <div class="sh-pubrow" data-go="publish-item">发布二手物品 <span>›</span></div>
+    </div>
+
+    <!-- 排序 -->
+    <div class="sheet" id="sheet-filter"><span class="sh-x" data-close>✕</span><div class="sh-h2" id="filter-title">地点</div><div id="filterlist"></div></div>
+
+    <!-- 地址 -->
+    <div class="sheet" id="sheet-addr"><span class="sh-x" data-close>✕</span><div class="sh-h2">填写地址</div><div class="regsearch"><input id="addrsearch" placeholder="输入 suburb 或 postcode，如 2013 / Zetland" autocomplete="off"></div><div id="addrlist" class="addrlist"></div></div>
+
+    <!-- 区域 -->
+    <div class="sheet" id="sheet-region"><span class="sh-x" data-close>✕</span><div class="sh-h2" id="regtitle">区域</div>
+      <div class="rgsec">搜周边</div>
+      <div class="arow"><span class="achip" id="achip"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg><b id="av">Zetland</b><i class="asep"></i><span>切换 ›</span></span></div>
+      <div class="distchips" id="distchips"></div>
+      <div class="rgsec">搜区域</div>
+      <div id="regarea"></div>
+    </div>
+
+    <!-- 底部 tab 占位 -->
+    <div class="sheet" id="sheet-menu"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2" id="menu-title">订单</div>
+      <div class="sh-menu-desc" id="menu-body">这一屏还没做，下一步补。</div>
+    </div>
+
+    <!-- 修改意向 -->
+    <div class="sheet" id="sheet-spec"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2">修改意向</div>
+      <div id="spec-dims"></div>
+      <div class="of" id="spec-qtyrow"><label>数量</label><div class="qty"><button id="spec-qminus">−</button><span id="spec-qty">1</span><button id="spec-qplus">＋</button></div></div>
+      <div class="of"><label>期望日期（选填）</label><input id="spec-date" placeholder="例：12月30日"></div>
+      <div class="of" id="spec-pricewrap" style="display:none"><label>改价（仅发布者，A$）</label><input id="spec-price" inputmode="decimal" placeholder="留空=按规格价"></div>
+      <button class="sh-btn" id="spec-save">保存</button>
+    </div>
+
+    <!-- 下单 -->
+    <div class="sheet" id="sheet-order"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2">确认下单</div>
+      <div class="of"><label>约定时间（必填）</label><input id="ord-time" placeholder="例：12月30日 上午 9:00"></div>
+      <div class="of"><label>服务地址（必填）</label><input id="ord-addr" placeholder="门牌号 + 街道 + suburb"></div>
+      <div class="of"><label>联系方式（至少填一个）</label><div class="sh-chips" id="ord-contacts"><span class="sh-chip" data-c="电话">电话</span><span class="sh-chip" data-c="邮箱">邮箱</span><span class="sh-chip" data-c="微信">微信</span><span class="sh-chip" data-c="WhatsApp">WhatsApp</span></div><div id="ord-contacts-inputs"></div></div>
+      <div class="of"><div class="ir tot"><span>合计</span><b id="ord-total">A$0</b></div></div>
+      <div class="orderr" id="ord-err"></div>
+      <button class="sh-btn" id="ord-pay">确认下单支付</button>
+    </div>
+
+    <!-- 确认 -->
+    <div class="sheet" id="sheet-confirm"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2" id="cf-title">确认完工</div>
+      <div class="sh-desc" id="cf-body">确认完工，酬劳将划拨到对方账户。</div>
+      <div class="cfrow"><button class="sh-btn ghost" id="cf-cancel">取消</button><button class="sh-btn" id="cf-ok">确认</button></div>
+    </div>
+
+    <!-- 评价 -->
+    <div class="sheet" id="sheet-eval"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2">评价服务</div>
+      <div class="sh-sec">这次服务怎么样？</div>
+      <div class="sh-chips" id="eval-tags"><span class="sh-chip">沟通顺畅</span><span class="sh-chip">准时</span><span class="sh-chip">专业</span><span class="sh-chip">干净细致</span><span class="sh-chip">性价比高</span></div>
+      <button class="sh-btn" id="eval-submit">提交评价</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/home.js"></script>
+<script src="js/detail.js"></script>
+<script src="js/booking.js"></script>
+<script src="js/publish.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

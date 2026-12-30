@@ -1,0 +1,11 @@
+/* 详情弹层：照片 + 描述置顶 / 服务范围 / 服务规格 / 加价项 / 实时价格 / 图片查看层 */
+.dt-photos{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.dt-photo{width:96px;height:96px;border-radius:12px;overflow:hidden;background:var(--photo);cursor:pointer}
+.dt-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.drow{margin:8px 0 2px}
+.dlabel{font-size:12px;color:var(--text-3);font-weight:700;margin-bottom:4px}
+#sheet-detail .sh-btn{position:sticky;bottom:0;z-index:2}
+.imgview{position:absolute;inset:0;background:rgba(20,16,12,.92);z-index:96;display:none;align-items:center;justify-content:center;padding:20px}
+.imgview.on{display:flex}
+.imgview img{max-width:100%;max-height:100%;border-radius:12px}
+.imgview-x{position:absolute;top:14px;right:18px;color:var(--card);font-size:20px;cursor:pointer}
