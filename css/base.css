@@ -3,15 +3,15 @@
   --bg:#F6F3ED;
   --page:#EFEBE5;
   --ink:#1E1A17;
-  --red:#D8473A;
+  --red:#B93C30;
   --red-soft:#FBE9E5;
   --line:#EDE7DF;
   --line-soft:#F1ECE4;
   --card:#fff;
-  --muted:#9A938B;
+  --muted:#6E665C;
   --text-2:#5b554d;
-  --text-3:#8a8378;
-  --faint:#B9B2A9;
+  --text-3:#6B6358;
+  --faint:#6E665C;
   --chip-line:#E8E1D8;
   --panel:#FBF8F3;
   --green:#33683D;
@@ -30,6 +30,7 @@
 html,body{height:100%;margin:0}
 body{overflow:hidden;background:var(--page);color:var(--ink);font-family:var(--font)}
 button{font-family:inherit}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:6px}
 
 /* 响应式外壳：手机贴边全屏；桌面宽屏留边、圆角、阴影 */
 .app{width:100%;max-width:480px;height:100vh;height:100dvh;margin:0 auto;position:relative;background:var(--bg);overflow:hidden}
@@ -40,6 +41,7 @@ button{font-family:inherit}
 }
 @media (max-width:480px){
   .app{height:100vh;height:100dvh;border-radius:0;box-shadow:none}
+  .search input,.chatinput input,.sheet input,.pubinput,.pubtitle,.pubdesc,textarea,select{font-size:16px}
 }
 
 /* 顶栏 */
@@ -48,9 +50,9 @@ button{font-family:inherit}
 .logo{display:flex;align-items:center;gap:9px;white-space:nowrap}
 .logoimg{width:24px;height:24px;border-radius:50%;border:3px solid var(--red);background:rgba(216,71,58,.10);flex:none;transition:all .18s}
 .logoname{font-size:21px;font-weight:900;line-height:1.05}
-.logosub{font-size:10.5px;color:var(--muted);margin-top:2px;letter-spacing:1px}
+.logosub{font-size:11px;color:var(--muted);margin-top:2px;letter-spacing:1px}
 .toprights{display:flex;gap:6px}
-.topright{font-size:11.5px;color:var(--text-2);background:var(--card);border:1px solid var(--line);border-radius:var(--pill);padding:5px 11px;font-weight:600;white-space:nowrap;cursor:pointer}
+.topright{font-size:11.5px;color:var(--text-2);background:var(--card);border:1px solid var(--line);border-radius:var(--pill);padding:5px 11px;font-weight:500;white-space:nowrap;cursor:pointer}
 .search{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:var(--pill);padding:6px 14px;font-size:12.5px;color:var(--muted)}
 .search svg{width:14px;height:14px;color:var(--muted);flex:none}
 .search input{flex:1;border:none;outline:none;background:transparent;font:inherit;font-size:12.5px;color:var(--ink);min-width:0}
@@ -101,3 +103,8 @@ button{font-family:inherit}
 .sh-pubrow{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border-radius:14px;padding:16px;font-size:15px;font-weight:700;margin-top:10px;cursor:pointer}
 .sh-pubrow span{color:var(--muted)}
 .sh-menu-desc{font-size:13px;color:var(--muted);line-height:1.7;margin-top:10px}
+
+/* mobile input 16px override（放最后覆盖前面的小字号） */
+@media (max-width:480px){
+  .search input,.chatinput input,.sheet input,.pubinput,.pubtitle,.pubdesc,textarea,select{font-size:16px !important}
+}

@@ -4,9 +4,11 @@
 
   Store.initData();
 
+  TaskFlow.init();
   Detail.init();
   Booking.init();
   Publish.init();
+  People.init();
   Home.init();
   Home.render();
 

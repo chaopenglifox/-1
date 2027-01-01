@@ -5,7 +5,7 @@
 .chathead .back{font-size:20px;cursor:pointer}
 .chathead b{font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .role{display:flex;background:rgba(30,26,23,.05);border-radius:var(--pill);padding:2px;flex:none}
-.role span{padding:4px 10px;font-size:11.5px;color:#7a746c;border-radius:var(--pill);cursor:pointer;font-weight:600}
+.role span{padding:4px 10px;font-size:11.5px;color:#7a746c;border-radius:var(--pill);cursor:pointer;font-weight:500}
 .role span.on{background:var(--card);color:var(--red);font-weight:800;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .intent{margin:10px 14px 4px;background:var(--card);border:1px solid var(--red-soft);border-radius:14px;padding:12px;flex:none;cursor:pointer}
 .intent-h{display:flex;align-items:center;gap:8px}
@@ -25,7 +25,7 @@
 .msg{max-width:80%;margin:6px 0;padding:9px 12px;border-radius:14px;font-size:13px;line-height:1.5;background:var(--card);border:1px solid #EFE7DC;align-self:flex-start;overflow-wrap:anywhere}
 .msg.sys{align-self:center;background:var(--line-soft);color:var(--text-3);font-size:11.5px;border:none;padding:5px 12px;border-radius:var(--pill)}
 .msg.me{align-self:flex-end;background:var(--red);color:var(--card);border:none}
-.mwho{font-size:10px;color:var(--muted);display:block;margin-bottom:2px}
+.mwho{font-size:11px;color:var(--muted);display:block;margin-bottom:2px}
 .msg.me .mwho{color:var(--red-soft)}
 .chatact{padding:10px 14px 14px;border-top:1px solid #EFE7DC;flex:none}
 .chatact .sh-btn{margin:0}
@@ -44,3 +44,16 @@
 .cfrow{display:flex;gap:10px;margin-top:16px}
 .cfrow .sh-btn{flex:1;width:auto;margin:0}
 .orderr{color:var(--red);font-size:12.5px;margin-top:8px;min-height:16px;line-height:1.5}
+/* 通用规格：意向单/订单快照与数量步进器；清洁附加项展示可编辑数量。 */
+.daddon{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.daddon .qty{font-size:13px;gap:8px}
+.daddon .qty button{width:26px;height:26px;font-size:15px;line-height:1}
+.daddon .qty output{min-width:14px;text-align:center}
+#dt-price{font-size:19px;line-height:1.5}
+#ord-subtotal,#ord-fee,#ord-total{font-size:13px}
+#ord-total{font-size:16px}
+#ord-spec{margin-bottom:8px}
+#spec-price-hint{display:block;margin-top:6px;color:var(--muted);font-size:12px;line-height:1.5}
+.sheet [role="radio"],.sheet [role="checkbox"]{cursor:pointer}
+.drow .dlabel small{font-weight:400;margin-left:8px;color:var(--red)}
+

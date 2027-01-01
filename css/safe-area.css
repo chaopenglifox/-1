@@ -1,0 +1,37 @@
+/* 小红圈网页原型 · 手机安全区适配（必须在 desktop.css 之后加载）
+   目标：顶部避开状态栏/挖孔，底部避开手势条/三键导航。
+   桌面 env=0 时，顶栏 18px、弹层底边距 24px 等数值与改动前保持一致。 */
+:root{
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* 顶栏：手机 14/8px；桌面宽屏在下方 media 里保持 18px */
+.topbar{padding-top:calc(14px + var(--safe-top));padding-left:calc(16px + var(--safe-left));padding-right:calc(16px + var(--safe-right))}
+.topbar.collapsed{padding-top:calc(8px + var(--safe-top));padding-left:calc(16px + var(--safe-left));padding-right:calc(16px + var(--safe-right))}
+
+/* 全屏子页（聊天 / 任务整页 / 人物主页 / 发布服务 / 发布二手）：整体让出安全区，子元素从安全区以内开始排版 */
+.chatpage,.taskpage,.svcpage,.pubpage,.userpage,.mepage{padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);padding-left:var(--safe-left);padding-right:var(--safe-right)}
+
+/* 底部悬浮导航 / 底部渐隐 / 下拉提示 / 弹层 / 图片查看层 */
+.tabbar2{bottom:calc(4px + var(--safe-bottom))}
+.fadebottom{height:calc(70px + var(--safe-bottom))}
+.pullind{top:calc(70px + var(--safe-top))}
+.sheet{padding-bottom:calc(20px + var(--safe-bottom))}
+.imgview{padding-top:calc(20px + var(--safe-top));padding-bottom:calc(20px + var(--safe-bottom));padding-left:calc(20px + var(--safe-left));padding-right:calc(20px + var(--safe-right))}
+.imgview-x{top:calc(14px + var(--safe-top));right:calc(18px + var(--safe-right))}
+
+/* 手机/平板（<1024）：滚动区底部给悬浮导航留足空间；底栏、渐隐、滚动区避开左右安全区 */
+@media (max-width:1023px){
+  .scroll{padding-bottom:calc(78px + var(--safe-bottom));padding-left:calc(14px + var(--safe-left));padding-right:calc(14px + var(--safe-right))}
+  .tabbar2{left:calc(14px + var(--safe-left));right:calc(14px + var(--safe-right))}
+  .fadebottom{left:calc(14px + var(--safe-left));right:calc(14px + var(--safe-right))}
+}
+
+/* 桌面宽屏（>=1024）：保留 desktop.css 的顶栏 18px / 左右 28px、弹层底边距 24px，只叠加安全区 */
+@media (min-width:1024px){
+  .topbar{padding-top:calc(18px + var(--safe-top));padding-left:calc(28px + var(--safe-left));padding-right:calc(28px + var(--safe-right))}
+  .sheet{padding-bottom:calc(24px + var(--safe-bottom))}
+}

@@ -1,0 +1,102 @@
+/* 人物主页（公开 #userpage / 私有 #mepage）
+   整页容器与 .taskpage 同级：absolute inset:0、flex column；z-index 83，低于任务整页(84) / 对话(85)。
+   手机全屏；宽屏 720px 居中在 desktop.css；安全区 padding 在 safe-area.css。 */
+.userpage,.mepage{position:absolute;inset:0;z-index:83;display:none;flex-direction:column;background:var(--bg);overflow:hidden;min-width:0}
+.userpage.on,.mepage.on{display:flex}
+
+/* 顶部返回栏 */
+.up-head{display:flex;align-items:center;gap:8px;flex:none;padding:12px 14px;border-bottom:1px solid #EFE7DC;background:var(--bg);min-width:0}
+.up-back{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none;padding:0;border:none;border-radius:50%;background:transparent;color:var(--ink);font:inherit;font-size:20px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.up-back:hover{background:rgba(30,26,23,.05)}
+.up-head b{font-size:15px;line-height:1.4;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 可滚动内容区 */
+.up-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 14px 28px;display:flex;flex-direction:column;gap:12px;min-width:0;overscroll-behavior:contain}
+.up-body::-webkit-scrollbar{display:none}
+.up-body > *{flex:none;min-width:0}
+
+/* 公开页：头部信息卡 */
+.up-card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-card);min-width:0}
+.up-hero{padding:18px 16px 15px}
+.up-id{display:flex;align-items:center;gap:14px;min-width:0}
+.up-avatar{display:flex;align-items:center;justify-content:center;flex:none;width:72px;height:72px;border-radius:50%;border:3px solid #fff;background:linear-gradient(135deg,#FBE9E5 0%,#F5D8D2 100%);color:var(--red);font-size:30px;font-weight:900;line-height:1;box-shadow:0 4px 12px rgba(216,71,58,.16);overflow:hidden}
+.up-idtext{flex:1;min-width:0}
+.up-namerow{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.up-name{margin:0;font-size:24px;font-weight:900;line-height:1.25;letter-spacing:-.2px;color:var(--ink);overflow-wrap:anywhere;min-width:0;max-width:100%}
+.up-role,.up-badge{display:inline-flex;align-items:center;border-radius:var(--pill);padding:3px 9px;font-size:11px;font-weight:700;line-height:1.45;white-space:nowrap}
+.up-role{background:var(--red-soft);color:var(--red)}
+.up-badge{background:var(--green-soft);color:var(--green)}
+.up-bio{margin:14px 0 0;font-size:13.5px;line-height:1.68;color:var(--text-2);overflow-wrap:anywhere}
+.up-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:10px;font-size:11.5px;line-height:1.5;color:var(--text-3);overflow-wrap:anywhere}
+.up-dot{color:var(--faint);margin:0 2px}
+
+/* 公开页：数据行（大数字 + 好评标签） */
+.up-stats{display:flex;align-items:flex-start;gap:16px;padding:15px 16px}
+.up-done{flex:none;min-width:76px;padding-right:15px;border-right:1px solid var(--line-soft);display:flex;flex-direction:column;gap:3px}
+.up-done-label{font-size:11.5px;line-height:1.45;color:var(--text-3);white-space:nowrap}
+.up-done-num{display:flex;align-items:baseline;gap:4px}
+.up-done-num strong{font-size:32px;font-weight:900;line-height:1.15;letter-spacing:-.5px;color:var(--ink)}
+.up-done-num span{font-size:12px;color:var(--text-3)}
+.up-praise{flex:1;min-width:0}
+.up-subh{font-size:11.5px;line-height:1.45;color:var(--text-3);margin-bottom:8px}
+.up-tags{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.up-tag{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:3px 4px 3px 9px;border-radius:var(--pill);background:var(--green-soft);color:var(--green);font-size:11.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.up-tag b{flex:none;padding:2px 7px;border-radius:var(--pill);background:var(--green);color:#fff;font-size:11px;font-weight:600;line-height:1.25}
+.up-no-tags{font-size:12px;line-height:1.6;color:var(--text-3)}
+
+/* 公开页 / 我的发布：TA 发布的三类小卡 */
+.up-posts{display:flex;flex-direction:column;gap:10px;min-width:0}
+.up-sec-title{font-size:13px;font-weight:800;line-height:1.5;color:var(--ink);margin:1px 2px 0;overflow-wrap:anywhere}
+.up-group{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 13px 6px;min-width:0}
+.up-group-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.up-group-h b{font-size:12.5px;font-weight:800;line-height:1.5;color:var(--ink)}
+.up-group-h span{font-size:11px;line-height:1.5;color:var(--text-3);white-space:nowrap}
+.up-minis{display:flex;flex-direction:column;min-width:0}
+.up-mini{appearance:none;-webkit-appearance:none;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;padding:10px 2px;border:none;border-top:1px solid var(--line-soft);border-radius:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.up-mini:first-child{border-top:none}
+.up-mini:hover,.up-mini:active{background:var(--panel)}
+.up-mini-name{flex:1;min-width:0;font-size:13px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.up-mini-price{flex:none;font-size:13px;font-weight:800;line-height:1.5;color:var(--red);white-space:nowrap}
+.up-empty{padding:3px 2px 8px;font-size:12px;line-height:1.6;color:var(--text-3)}
+
+/* 私有页：顶栏 / 头像 / 实名状态 */
+.um-head-tag{font-size:11px;color:var(--text-3);flex:none}
+.um-body{gap:12px;padding-top:16px}
+.um-hero{display:flex;align-items:center;gap:14px;padding:17px 16px;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow-card);min-width:0}
+.um-avatar{width:64px;height:64px;font-size:26px}
+.um-heroname{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.um-heroname .up-name{font-size:23px}
+.um-verify{display:inline-flex;align-items:center;border-radius:var(--pill);padding:4px 10px;background:var(--green-soft);color:var(--green);font-size:11.5px;font-weight:700;line-height:1.4;white-space:nowrap}
+.um-verify.off{background:var(--red-soft);color:var(--red)}
+
+/* 私有页：仅自己可见提示条 + 浅灰底私有资料卡 */
+.um-banner{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:11px 13px;border:1px solid #E2DDD5;border-radius:14px;background:#EEEAE4;color:var(--text-2);font-size:11.5px;line-height:1.6;min-width:0;overflow-wrap:anywhere}
+.um-lock{flex:none;color:var(--ink);font-weight:800;white-space:nowrap}
+.um-sec{display:flex;flex-direction:column;gap:8px;min-width:0}
+.um-card{min-width:0;border:1px solid #E3DED6;border-radius:18px;background:#F1EFEB;overflow:hidden}
+.um-private{padding:2px 14px}
+.um-row{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:11px 0;border-top:1px solid #E4DFD7;min-width:0}
+.um-row:first-child{border-top:none}
+.um-k{flex:none;font-size:12px;line-height:1.6;color:var(--text-3);white-space:nowrap}
+.um-v{flex:0 1 auto;min-width:0;font-size:13px;font-weight:700;line-height:1.6;color:var(--ink);text-align:right;overflow-wrap:anywhere}
+.um-v.um-money{color:var(--red);font-variant-numeric:tabular-nums}
+
+/* 私有页：我的发布 / 更多入口 / 退出登录 */
+.um-none{padding:15px 14px;background:var(--card);border-color:var(--line);font-size:12.5px;line-height:1.6;color:var(--text-3);text-align:center}
+.um-menu{padding:0 14px;background:var(--card);border-color:var(--line)}
+.um-item{appearance:none;-webkit-appearance:none;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 0;border:none;border-top:1px solid var(--line-soft);border-radius:0;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;font-weight:700;line-height:1.5;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.um-item:first-child{border-top:none}
+.um-item:hover,.um-item:active{color:var(--red)}
+.um-chev{flex:none;color:var(--faint);font-size:19px;font-weight:400;line-height:1}
+.um-logout{appearance:none;-webkit-appearance:none;display:block;width:100%;margin-top:4px;padding:13px 0;border:1px solid #EAD8D3;border-radius:16px;background:var(--card);color:var(--red);font:inherit;font-size:14px;font-weight:700;line-height:1.5;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.um-logout:hover,.um-logout:active{background:var(--red-soft)}
+
+/* 发布者 / 服务者入口：可点进公开主页 */
+.tk-pub[data-user]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tk-pub[data-user]::after{content:'›';flex:none;margin-left:auto;color:var(--faint);font-size:19px;line-height:1}
+.tk-pub[data-user]:hover .tk-pubname,.tk-pub[data-user]:hover::after{color:var(--red)}
+.tk-pub[data-user]:active{opacity:.7}
+#dt-prov[data-user]{display:flex;align-items:center;flex-wrap:wrap;gap:4px;width:fit-content;max-width:100%;margin-top:6px;padding:5px 10px;border-radius:var(--pill);background:var(--panel);color:var(--text-2);font-weight:600;line-height:1.5;cursor:pointer;-webkit-tap-highlight-color:transparent;overflow-wrap:anywhere}
+#dt-prov[data-user]:hover{background:var(--red-soft);color:var(--red)}
+#dt-prov[data-user]:active{opacity:.72}
+.up-back:focus-visible,.up-mini:focus-visible,.um-item:focus-visible,.um-logout:focus-visible,.tk-pub[data-user]:focus-visible,#dt-prov[data-user]:focus-visible{outline:2px solid var(--red);outline-offset:2px}

@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F3ED">
 <title>小红圈 · 主界面原型</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/home.css">
 <link rel="stylesheet" href="css/detail.css">
 <link rel="stylesheet" href="css/chat.css">
+<link rel="stylesheet" href="css/task.css">
 <link rel="stylesheet" href="css/publish.css">
+<link rel="stylesheet" href="css/user.css">
 <link rel="stylesheet" href="css/desktop.css">
+<link rel="stylesheet" href="css/safe-area.css">
 </head>
 <body>
 <div class="app">
@@ -32,7 +36,7 @@
     <div class="scroll" id="scroll">
       <div class="fademask"></div>
       <div class="stickblock">
-        <div class="seg"><div class="s on" data-k="service">服务</div><div class="s" data-k="item">二手物品</div><div class="s" data-k="task">任务</div></div>
+        <div class="seg"><div class="s on" data-k="service" tabindex="0" role="button">服务</div><div class="s" data-k="item" tabindex="0" role="button">二手物品</div><div class="s" data-k="task" tabindex="0" role="button">任务</div></div>
         <div class="filterrow"><span class="catcrumb" id="catcrumb"></span><span class="cap" id="sortpill">排序 <b>▾</b></span></div>
       </div>
       <div class="feed" id="feed"></div>
@@ -43,7 +47,7 @@
       <div class="glow"></div>
       <div class="tab on" data-page="home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>首页</span></div>
       <div class="tab" data-page="orders"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg><span>订单</span></div>
-      <div class="plus" id="publish">＋</div>
+      <div class="plus" id="publish" tabindex="0" role="button">＋</div>
       <div class="tab" data-page="messages"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-3.5 3.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M8 11h8"/></svg><span>消息</span></div>
       <div class="tab" data-page="profile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.3 3.6-5 8-5s8 1.7 8 5"/></svg><span>我的</span></div>
     </div>
@@ -69,15 +73,39 @@
       <div class="chatact"><button class="sh-btn" id="chat-action">下单</button></div>
     </div>
 
+    <!-- 任务详情整页（z-index 84，低于预约对话 .chatpage 85） -->
+    <div class="taskpage" id="taskpage">
+      <div class="tk-head"><span class="back" id="tk-back">←</span><b>任务详情</b><div class="tk-role" id="tk-role"><span class="on" data-role="publisher">我是发布者</span><span data-role="worker">我是服务者</span></div></div>
+      <div class="tk-body" id="task-body"></div>
+      <div class="tk-foot">
+        <button class="sh-btn" id="tk-quote">报价</button>
+        <button class="sh-btn" id="tk-openchat" style="display:none">进入任务对话</button>
+      </div>
+    </div>
+
+    <!-- 任务对话：复用 .chatpage 的结构与类名，独立容器 #taskchat -->
+    <div class="chatpage" id="taskchat">
+      <div class="chathead"><span class="back" id="tkchat-back">←</span><b id="tkchat-name">任务对话</b><div class="role" id="tkchat-role"><span class="on" data-role="publisher">我是发布者</span><span data-role="worker">我是服务者</span></div></div>
+      <div class="intent" id="tk-intent"></div>
+      <div class="chatmsgs" id="tk-msgs"></div>
+      <div class="chatinput"><input id="tk-text" placeholder="输入消息…" autocomplete="off"><button id="tk-send">发送</button></div>
+      <div class="chatact"><button class="sh-btn" id="tk-action">完工</button></div>
+    </div>
+
+    <!-- 公开人物主页（z-index 83，低于任务整页 84 / 对话 85；内容由 js/people.js 渲染，只含公开字段） -->
+    <div class="userpage" id="userpage" aria-label="公开人物主页"></div>
+    <!-- 私有个人主页（只从底部「我的」进入；关闭后立即清空内容） -->
+    <div class="mepage" id="mepage" aria-label="我的私有主页"></div>
+
     <!-- 图片查看层 -->
-    <div class="imgview" id="imgview"><span class="imgview-x" id="imgview-x">✕</span><img id="imgview-img" src="" alt=""></div>
+    <div class="imgview" id="imgview"><span class="imgview-x" id="imgview-x">✕</span><img id="imgview-img" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></div>
 
     <div class="overlay" id="overlay" data-close></div>
 
     <!-- 详情 -->
     <div class="sheet" id="sheet-detail"><span class="sh-x" data-close>✕</span>
       <div class="sh-h2" id="dt-title">退租清洁 · 自带工具</div>
-      <div class="sh-pv" id="dt-prov">周师傅 · 已完成 38 单</div>
+      <div class="sh-pv" id="dt-prov" data-user="周师傅" role="button" tabindex="0">周师傅 · 已完成 38 单 ›</div>
       <div id="dt-desc-sec">
         <div class="sh-sec">详情描述</div><div class="sh-desc" id="dt-desc">自带全套工具和清洁剂。退租清洁如果中介验收不通过，免费回来重做一次。</div>
         <div class="dt-photos" id="dt-photos"></div>
@@ -118,6 +146,12 @@
       <div class="sh-menu-desc" id="menu-body">这一屏还没做，下一步补。</div>
     </div>
 
+    <!-- 私有主页占位弹层：我的评价 / 账号设置 / 退出登录 -->
+    <div class="sheet" id="sheet-people"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2" id="people-sheet-title">账号设置</div>
+      <div class="sh-menu-desc" id="people-sheet-body">这一屏还没做，下一步补。</div>
+    </div>
+
     <!-- 修改意向 -->
     <div class="sheet" id="sheet-spec"><span class="sh-x" data-close>✕</span>
       <div class="sh-h2">修改意向</div>
@@ -153,17 +187,73 @@
       <div class="sh-chips" id="eval-tags"><span class="sh-chip">沟通顺畅</span><span class="sh-chip">准时</span><span class="sh-chip">专业</span><span class="sh-chip">干净细致</span><span class="sh-chip">性价比高</span></div>
       <button class="sh-btn" id="eval-submit">提交评价</button>
     </div>
+
+    <!-- 任务：报价 / 报价列表 -->
+    <div class="sheet" id="sheet-quote"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2" id="quote-title">报价</div>
+      <div class="of"><label>报价金额 A$</label><input id="quote-price" inputmode="decimal" autocomplete="off" placeholder="输入金额，如 160"></div>
+      <div class="quote-hint" id="quote-hint">不能低于发布者的预算 A$150</div>
+      <div class="of"><label>留言（选填）</label><textarea id="quote-msg" placeholder="说说你的经验、可上门时间等"></textarea></div>
+      <div class="quote-err" id="quote-err"></div>
+      <button class="sh-btn" id="quote-submit">提交报价</button>
+    </div>
+
+    <div class="sheet" id="sheet-offers"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2" id="offers-title">全部报价</div>
+      <div class="sh-pv" id="offers-sub"></div>
+      <div id="offers-list"></div>
+    </div>
+
+    <!-- 任务：确认接受报价（平台费 7% 只在这里和接单后的意向单里出现） -->
+    <div class="sheet" id="sheet-accept"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2">确认接受报价</div>
+      <div class="accept-by" id="accept-by"></div>
+      <div class="accept-rows">
+        <div class="ir"><span>任务金额</span><b id="accept-amount">A$0</b></div>
+        <div class="ir"><span>平台费（7%）</span><b id="accept-fee">A$0</b></div>
+        <div class="ir tot"><span>总价</span><b id="accept-total">A$0</b></div>
+      </div>
+      <div class="accept-note">平台费 = 任务金额 × 7%，四舍五入到分。确认后酬劳先由平台托管，完工并确认后划拨给服务者。</div>
+      <button class="sh-btn" id="accept-pay">确认接受报价并支付</button>
+    </div>
+
+    <!-- 任务：发布者确认完工 -->
+    <div class="sheet" id="sheet-tconfirm"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2" id="tk-conf-title">确认完工</div>
+      <div class="sh-desc" id="tk-conf-body">确认完工，酬劳将划拨到对方账户。</div>
+      <div class="cfrow"><button class="sh-btn ghost" id="tk-conf-cancel">取消</button><button class="sh-btn" id="tk-conf-ok">确认</button></div>
+    </div>
+
+    <!-- 任务：评价 -->
+    <div class="sheet" id="sheet-teval"><span class="sh-x" data-close>✕</span>
+      <div class="sh-h2">评价服务者</div>
+      <div class="sh-sec">这次任务做得怎么样？</div>
+      <div class="sh-chips" id="teval-tags"><span class="sh-chip">沟通顺畅</span><span class="sh-chip">准时</span><span class="sh-chip">专业</span><span class="sh-chip">干净细致</span><span class="sh-chip">性价比高</span></div>
+      <button class="sh-btn" id="teval-submit">提交评价</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
   </div>
 </div>
 
 <script src="js/data.js"></script>
 <script src="js/rules.js"></script>
+<script src="js/users.js"></script>
 <script src="js/store.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/home.js"></script>
 <script src="js/detail.js"></script>
 <script src="js/booking.js"></script>
+<script src="js/task.js"></script>
 <script src="js/publish.js"></script>
+<script src="js/people.js"></script>
 <script src="js/app.js"></script>
+<script>
+  if (new URLSearchParams(location.search).has("preview")) {
+    const preview = document.createElement("script");
+    preview.src = "js/preview.js";
+    document.head.append(preview);
+  }
+</script>
 </body>
 </html>

@@ -4,6 +4,16 @@ const Home = (() => {
 
   let tb = null, sc = null, kwEl = null, kwclr = null, feedEl = null, placepill = null, sortpill = null, pullind = null;
   let _col = false;
+  const rentalMessages = Object.create(null);
+  let chatReturn = null;
+  function returnToChat() {
+    const it = Detail.getCurrent();
+    if (!it) return;
+    const role = (Store.getChat(it.t) || {}).chatRole;
+    Booking.open(it, Detail.getSelection());
+    if (role === 'seller') Booking.setRole('seller');
+    const cp = $('#chatpage'); if (cp) cp.classList.add('on');
+  }
   let tx = 0, ty = 0, pullY = null, pullD = 0;
 
   const TABS = ['service', 'item', 'task'];
@@ -20,10 +30,11 @@ const Home = (() => {
   }
 
   function taskCardHTML(x) {
-    const m = (x.v || '').match(/(\d+)\s*个报价/);
-    const offers = m ? m[1] : '0';
-    return '<div class="taskcard" data-open="detail" data-t="' + esc(x.t) + '" data-p="' + esc(x.num + (x.unit || '')) + '" data-seller="' + esc(x.seller) + '" data-img="' + esc(x.img) + '">' +
-      '<div class="tc-top"><span class="tc-st">招募中</span><span class="tc-time">刚刚</span></div>' +
+    const offers = TaskFlow.offerCount(x);
+    const status = TaskFlow.statusOf(x);
+    const stCls = status === '招募中' ? '' : (status === '进行中' ? ' st-run' : ' st-done');
+    return '<div class="taskcard" data-open="task" data-t="' + esc(x.t) + '" data-p="' + esc(x.num + (x.unit || '')) + '" data-seller="' + esc(x.seller) + '" data-img="' + esc(x.img) + '">' +
+      '<div class="tc-top"><span class="tc-st' + stCls + '">' + esc(status) + '</span><span class="tc-time">刚刚</span></div>' +
       '<div class="tc-main"><span class="tc-title">' + esc(x.t) + '</span><span class="tc-price">A$' + esc(x.num) + '</span></div>' +
       '<div class="tc-desc">' + esc(x.d || '') + '</div>' +
       '<div class="tc-meta">📍 ' + esc(x.loc === '线上' ? '线上' : x.loc) + ' · ' + esc(x.cat || x.sub || '') + '</div>' +
@@ -224,8 +235,288 @@ const Home = (() => {
     openSheet('sheet-menu');
   }
 
+  // ===== 订单页 / 消息页（DOM 动态创建，复用 .chatpage 全屏容器与桌面/安全区规则） =====
+  const OWN_STATE = { ordered: '进行中', done: '已完工·待确认', confirmed: '已完成', reviewed: '已评价' };
+  const TASK_FLOW = { active: '进行中', done: '已完工·待确认', confirmed: '已完成', reviewed: '已评价' };
+  const PENDING = ['ordered', 'active', 'done'];
+  const FINISHED = ['confirmed', 'reviewed'];
+  let ordersPage = null, messagesPage = null;
+  let orderFilter = 'all', msgTab = 'chat';
+  let msgReadTotal = 0;                      // 仅内存已读标记，不持久化
+  let wasInMessages = false;                 // 是否曾打开消息页（用于新消息红点）
+  let handoff = null;                        // 从列表点进聊天/任务页的来源，返回时回到该列表
+
+  function money(v) {
+    const n = Number(v);
+    if (!isFinite(n)) return 'A$0';
+    const cents = Math.round(n * 100);
+    let s = cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace(/0$/, '');
+    return 'A$' + s;
+  }
+  function lastText(log) {
+    const arr = Array.isArray(log) ? log : [];
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const t = arr[i] && String(arr[i].text || '').trim();
+      if (t) return t;
+    }
+    return '';
+  }
+  function sellerOf(title) {
+    const s = (DATA.service || []).find(x => x.t === title);
+    return (s && s.seller) || '服务者';
+  }
+  function serviceOf(title) {
+    return (DATA.service || []).find(x => x.t === title) || null;
+  }
+  function orderEntries() {
+    const out = [];
+    Object.keys(Store.chatStore || {}).forEach(title => {
+      const c = Store.chatStore[title];
+      if (!c || !OWN_STATE[c.chatState]) return;
+      const ord = c.chatOrder || {}, snap = ord.snapshot || c.chatSnapshot || {};
+      const q = snap.quote || {};
+      out.push({
+        kind: 'service', title, typeLabel: '服务',
+        other: sellerOf(snap.serviceTitle || title),
+        amount: (Number(q.total) || 0) / 100, state: c.chatState, stateLabel: OWN_STATE[c.chatState],
+        sub: [ord.time, ord.addr].filter(Boolean).join(' · ')
+      });
+    });
+    (DATA.task || []).forEach(x => {
+      if (!x.deal || !TASK_FLOW[x.flow]) return;
+      out.push({
+        kind: 'task', title: x.t, typeLabel: '任务',
+        other: x.deal.by || '服务者',
+        amount: Number(TaskFlow.totalOf(x.deal.price)), state: x.flow, stateLabel: TASK_FLOW[x.flow],
+        sub: '', task: x
+      });
+    });
+    return out;
+  }
+  function sortedOrders() {
+    return orderEntries().sort((a, b) => {
+      const pa = PENDING.indexOf(a.state), pb = PENDING.indexOf(b.state);
+      return (pa < 0 ? 1 : 0) - (pb < 0 ? 1 : 0) || pa - pb;
+    });
+  }
+  function chatEntries() {
+    const out = [];
+    Object.keys(Store.chatStore || {}).forEach(title => {
+      const c = Store.chatStore[title];
+      if (!c || !c.chatSnapshot) return;
+      const snap = c.chatSnapshot;
+      const other = sellerOf(snap.serviceTitle || title);
+      out.push({
+        kind: 'service', title, other, av: Array.from(other)[0] || '服',
+        serviceTitle: snap.serviceTitle || title,
+        last: lastText(c.chatLog) || (OWN_STATE[c.chatState] || '预约中'),
+        stateLabel: OWN_STATE[c.chatState] || '预约中',
+        svc: serviceOf(title)
+      });
+    });
+    (DATA.task || []).forEach(x => {
+      if (!x.deal || !Array.isArray(x.chatLog) || !x.chatLog.length) return;
+      const other = x.deal.by || '服务者';
+      out.push({
+        kind: 'task', title: x.t, other, av: Array.from(other)[0] || '服',
+        serviceTitle: x.t,
+        last: lastText(x.chatLog) || (TASK_FLOW[x.flow] || '进行中'),
+        stateLabel: TASK_FLOW[x.flow] || '进行中',
+        task: x
+      });
+    });
+    return out;
+  }
+  function sysEntries() {
+    const out = [];
+    Object.keys(Store.chatStore || {}).forEach(title => {
+      const c = Store.chatStore[title];
+      if (!c || !Array.isArray(c.chatLog)) return;
+      c.chatLog.forEach(m => {
+        if (m && m.role === 'sys' && String(m.text || '').trim()) {
+          out.push({ title: String(m.text).trim(), source: c.chatSnapshot ? (c.chatSnapshot.serviceTitle || title) : title, tag: '交易' });
+        }
+      });
+    });
+    (DATA.task || []).forEach(x => {
+      if (!Array.isArray(x.chatLog)) return;
+      x.chatLog.forEach(m => {
+        if (m && m.role === 'sys' && String(m.text || '').trim()) {
+          out.push({ title: String(m.text).trim(), source: x.t, tag: '交易' });
+        }
+      });
+    });
+    return out.reverse();
+  }
+  function counts() {
+    return { chat: chatEntries().length, sys: sysEntries().length };
+  }
+  function messageTotal() {
+    let n = 0;
+    Object.keys(Store.chatStore || {}).forEach(title => {
+      const log = (Store.chatStore[title] || {}).chatLog;
+      if (Array.isArray(log)) n += log.filter(m => m && String(m.text || '').trim()).length;
+    });
+    (DATA.task || []).forEach(x => {
+      if (!x.deal) return;
+      const log = x.chatLog;
+      if (Array.isArray(log)) n += log.filter(m => m && String(m.text || '').trim()).length;
+    });
+    return n;
+  }
+  function syncMsgDot() {
+    const tab = $('.tab[data-page="messages"]');
+    if (!tab) return;
+    const total = messageTotal();
+    let dot = tab.querySelector('.msgdot');
+    const unread = Math.max(0, total - msgReadTotal);
+    const show = unread > 0 && (wasInMessages || total > 0);
+    if (show) {
+      if (!dot) { dot = document.createElement('span'); dot.className = 'msgdot'; tab.appendChild(dot); }
+      dot.textContent = unread > 99 ? '99+' : String(unread);
+    } else if (dot) dot.remove();
+  }
+  function createFullPage(id, title) {
+    if (document.getElementById(id)) return document.getElementById(id);
+    const el = document.createElement('div');
+    el.className = 'chatpage listpage';
+    el.id = id;
+    el.innerHTML = '<div class="lp-head"><span class="back" data-lp-back="1">←</span><b>' + esc(title) + '</b></div>' +
+      '<div class="lp-body" id="' + id + '-body"></div>';
+    const app = $('.app');
+    if (app) app.appendChild(el);
+    return el;
+  }
+  function setTabActive(pg) {
+    $$('.tab[data-page]').forEach(x => x.classList.toggle('on', x.dataset.page === pg));
+  }
+  function closeListPages() {
+    if (ordersPage) ordersPage.classList.remove('on');
+    if (messagesPage) messagesPage.classList.remove('on');
+  }
+  function renderOrders() {
+    const body = ordersPage && $('#orderspage-body');
+    if (!body) return;
+    const all = sortedOrders();
+    const list = all.filter(x => orderFilter === 'all' || (orderFilter === 'pending' ? PENDING.includes(x.state) : FINISHED.includes(x.state)));
+    const chips = [['all', '全部'], ['pending', '进行中'], ['done', '已完成']].map(([k, label]) =>
+      '<span class="lp-chip' + (orderFilter === k ? ' on' : '') + '" data-of="' + k + '">' + label + '</span>').join('');
+    let h = '<div class="lp-chips">' + chips + '</div>';
+    if (!list.length) {
+      h += '<div class="lp-empty"><div class="lp-empty-t">还没有订单</div><button type="button" class="sh-btn lp-empty-btn" data-lp-home="1">去首页看看</button></div>';
+    } else {
+      h += '<div class="lp-list">' + list.map(x =>
+        '<div class="lp-card" data-o-kind="' + x.kind + '" data-o-title="' + esc(x.title) + '">' +
+          '<div class="lp-card-top"><b>' + esc(x.title) + '</b><span class="lp-st">' + esc(x.stateLabel) + '</span></div>' +
+          '<div class="lp-card-meta"><span class="lp-type">' + esc(x.typeLabel) + '</span><span>对方：' + esc(x.other) + '</span></div>' +
+          '<div class="lp-card-bot"><span class="lp-sub">' + esc(x.sub) + '</span><strong>' + esc(money(x.amount)) + '</strong></div>' +
+        '</div>').join('') + '</div>';
+    }
+    body.innerHTML = h;
+    body.scrollTop = 0;
+  }
+  function renderMessages() {
+    const body = messagesPage && $('#messagespage-body');
+    if (!body) return;
+    const c = counts();
+    const tabs = '<div class="lp-seg"><span class="s' + (msgTab === 'chat' ? ' on' : '') + '" data-mt="chat">私聊 <em>' + c.chat + '</em></span>' +
+      '<span class="s' + (msgTab === 'sys' ? ' on' : '') + '" data-mt="sys">系统通知 <em>' + c.sys + '</em></span></div>';
+    let h = tabs;
+    if (msgTab === 'chat') {
+      const list = chatEntries();
+      h += list.length
+        ? '<div class="lp-list">' + list.map(x =>
+            '<div class="lp-card lp-msg" data-m-kind="' + x.kind + '" data-m-title="' + esc(x.title) + '">' +
+              '<div class="lp-av">' + esc(x.av) + '</div>' +
+              '<div class="lp-msg-main"><div class="lp-msg-top"><b>' + esc(x.other) + '</b><span class="lp-st">' + esc(x.stateLabel) + '</span></div>' +
+              '<div class="lp-msg-svc">' + esc(x.serviceTitle) + '</div>' +
+              '<div class="lp-msg-last">' + esc(x.last) + '</div></div>' +
+            '</div>').join('') + '</div>'
+        : '<div class="lp-empty"><div class="lp-empty-t">还没有私聊</div><button type="button" class="sh-btn lp-empty-btn" data-lp-home="1">去首页看看</button></div>';
+    } else {
+      const list = sysEntries();
+      h += list.length
+        ? '<div class="lp-list">' + list.map(x =>
+            '<div class="lp-card lp-sys"><div class="lp-sys-top"><span class="lp-tag">' + esc(x.tag) + '</span><span class="lp-sys-src">' + esc(x.source) + '</span></div>' +
+            '<div class="lp-sys-text">' + esc(x.title) + '</div></div>').join('') + '</div>'
+        : '<div class="lp-empty"><div class="lp-empty-t">暂无系统通知</div></div>';
+    }
+    body.innerHTML = h;
+    body.scrollTop = 0;
+  }
+  function openOrders() {
+    if (!ordersPage) ordersPage = createFullPage('orderspage', '订单');
+    closeSheets();
+    ['chatpage', 'taskpage', 'taskchat', 'userpage', 'mepage', 'svcpage', 'pubpage'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.classList.remove('on');
+    });
+    closeListPages();
+    handoff = null;
+    setTabActive('orders');
+    renderOrders();
+    ordersPage.classList.add('on');
+  }
+  function openMessages() {
+    wasInMessages = true;
+    if (!messagesPage) messagesPage = createFullPage('messagespage', '消息');
+    closeSheets();
+    ['chatpage', 'taskpage', 'taskchat', 'userpage', 'mepage', 'svcpage', 'pubpage'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.classList.remove('on');
+    });
+    closeListPages();
+    handoff = null;
+    setTabActive('messages');
+    msgReadTotal = messageTotal();
+    syncMsgDot();
+    renderMessages();
+    messagesPage.classList.add('on');
+  }
+  function backToHome() {
+    closeSheets();
+    closeListPages();
+    handoff = null;
+    setTabActive('home');
+    syncMsgDot();
+  }
+  function openFromList(kind, title) {
+    const from = messagesPage && messagesPage.classList.contains('on') ? 'messages'
+      : (ordersPage && ordersPage.classList.contains('on') ? 'orders' : null);
+    if (kind === 'service') {
+      const svc = serviceOf(title);
+      if (!svc) return;
+      closeListPages();
+      handoff = from;
+      Booking.open(svc);
+    } else {
+      const x = (DATA.task || []).find(t => t.t === title);
+      if (!x) return;
+      closeListPages();
+      handoff = from;
+      TaskFlow.openByTitle(title);
+    }
+  }
+  function onListPageClick(e) {
+    const lp = e.target.closest ? e.target.closest('#orderspage,#messagespage') : null;
+    if (!lp) return false;
+    if (e.target.closest('[data-lp-back]') || e.target.closest('[data-lp-home]')) { backToHome(); return true; }
+    if (e.target.closest('[data-of]')) {
+      orderFilter = e.target.closest('[data-of]').dataset.of;
+      renderOrders(); return true;
+    }
+    if (e.target.closest('[data-mt]')) {
+      msgTab = e.target.closest('[data-mt]').dataset.mt;
+      renderMessages(); syncMsgDot(); return true;
+    }
+    const oc = e.target.closest('[data-o-title]');
+    if (oc) { openFromList(oc.dataset.oKind, oc.dataset.oTitle); return true; }
+    const mc = e.target.closest('[data-m-title]');
+    if (mc) { openFromList(mc.dataset.mKind, mc.dataset.mTitle); return true; }
+    return true;
+  }
+
   function goHomeTab() {
     closeSheets();
+    closeListPages();
     if (Store.curK === 'service' || Store.curK === 'item') {
       Store.catSel = '';
       Store.tabCat[Store.curK] = '';
@@ -239,9 +530,78 @@ const Home = (() => {
   }
 
   function onDocumentClick(e) {
-    const c = e.target.closest('[data-open="detail"]');
-    if (c) { Detail.openSheet(c); return; }
+    if (onListPageClick(e)) return;
 
+    const c = e.target.closest('[data-open="detail"],[data-open="task"]');
+    if (c) {
+      // 任务卡走整页 TaskFlow（#taskpage）；服务 / 二手卡仍走 Detail 弹层（.sheet）
+      if (c.dataset.open === 'task' || c.classList.contains('taskcard')) { TaskFlow.openByTitle(c.dataset.t); return; }
+      Detail.openSheet(c); return;
+    }
+
+    if (e.target.closest('#chatback, #tkchat-back')) {
+      const cp = $('#chatpage'); if (cp) cp.classList.remove('on');
+      const tc = $('#taskchat'); if (tc) tc.classList.remove('on');
+      if (handoff === 'messages' && messagesPage) {
+        closeSheets();
+        setTabActive('messages');
+        renderMessages();
+        messagesPage.classList.add('on');
+        return;
+      }
+      if (handoff === 'orders' && ordersPage) {
+        closeSheets();
+        setTabActive('orders');
+        renderOrders();
+        ordersPage.classList.add('on');
+        return;
+      }
+      handoff = null;
+      if (e.target.closest('#tkchat-back')) {
+        const tp = $('#taskpage');
+        if (tp && tp.classList.contains('on')) TaskFlow.renderTask();
+        else { Home.render(); setTabActive('home'); }
+        return;
+      }
+      const back = chatReturn;
+      chatReturn = null;
+      if (back) back();
+      return;
+    }
+    if (e.target.closest('#chat-send')) {
+      const it = Detail.getCurrent(), msgInp = $('#chat-text');
+      if (it && Detail.isRental(it) && $('#chatpage').classList.contains('on')) {
+        const v = msgInp ? (msgInp.value || '').trim() : '';
+        if (v) {
+          (rentalMessages[it.t] = rentalMessages[it.t] || []).push(v);
+          msgInp.value = '';
+          const box = $('#chat-msgs');
+          if (box) box.insertAdjacentHTML('afterbegin', '<div class="msg me">' + esc(v) + '</div>');
+        }
+        return;
+      }
+      Booking.handleClick(e);
+      return;
+    }
+    if (e.target.closest('#chat-send') || e.target.closest('#chat-intent') || e.target.closest('#chat-edit') || e.target.closest('#chat-cancel') || e.target.closest('#chat-action')) {
+      const it = Detail.getCurrent(), msgInp = $('#chat-text');
+      if (it && Detail.isRental(it) && $('#chatpage').classList.contains('on') && !Booking.getCurrent()) {
+        if (e.target.closest('#chat-send') && msgInp) {
+          const v = (msgInp.value || '').trim();
+          if (v) { (rentalMessages[it.t] = rentalMessages[it.t] || []).push(v); msgInp.value = ''; const box = $('#chat-msgs'); if (box) box.insertAdjacentHTML('afterbegin', '<div class="msg me">' + esc(v) + '</div>'); }
+        }
+        return;
+      }
+      Booking.handleClick(e);
+      return;
+    }
+    const rp = e.target.closest('#chatrole span');
+    if (rp) {
+      const it = Detail.getCurrent(), on = $('#chatpage') && $('#chatpage').classList.contains('on');
+      if (it && on && !Detail.isRental(it) && Booking.getCurrent()) Booking.setRole(rp.dataset.role);
+    }
+    if (e.target.closest('#chat-send') || e.target.closest('#chat-edit') || e.target.closest('#chat-cancel') || e.target.closest('#chat-action')) return;
+    if (e.target.closest('#chat-send') || e.target.closest('#chat-edit') || e.target.closest('#chat-cancel') || e.target.closest('#chat-action')) return;
     const cc = e.target.closest('#feed .caticon');
     if (cc) {
       Store.catSel = cc.dataset.cat;
@@ -282,9 +642,22 @@ const Home = (() => {
       if (k === 'publish-service') { Publish.openService(); return; }
       if (k === 'chat') {
         const it = Detail.getCurrent();
-        if (it) Booking.open(it, Detail.getSelection());
-        else showPlaceholder('预约对话');
-        if (!it) { const mb = $('#menu-body'); if (mb) mb.textContent = '请先打开一个服务详情。'; }
+        if (!it) { showPlaceholder('预约对话'); const mb = $('#menu-body'); if (mb) mb.textContent = '请先打开一个服务详情。'; return; }
+        if (Detail.isRental(it)) {
+          // 租赁留言与预约对话分开保存，不生成意向单、订单或付款入口。
+          closeSheets();
+          const nameEl = $('#chat-name'); if (nameEl) nameEl.textContent = (it.seller || '房东') + ' · ' + (it.t || '');
+          const intentEl = $('#chat-intent');
+          if (intentEl) intentEl.innerHTML = '<div class="intent-h"><b>联系房东</b><span class="st s0">仅留言</span></div><div class="sh-pv">此房源只支持留言咨询，不生成预约单，也不支持下单或付款。</div>';
+          $$('#chatrole span').forEach(x => x.classList.toggle('on', x.dataset.role === 'buyer'));
+          const msgEl = $('#chat-msgs');
+          if (msgEl) msgEl.innerHTML = (rentalMessages[it.t] || []).map(m => '<div class="msg me">' + esc(m) + '</div>').join('') + '<div class="msg sys">请给房东留言，了解房源、看房时间或租期。</div>';
+          chatReturn = Booking.getCurrent() ? returnToChat : null;
+          const inp = $('#chat-text'); if (inp) inp.value = '';
+          const act = $('#chat-action'); if (act) { act.textContent = '仅留言咨询'; act.disabled = true; act.style.opacity = '.5'; }
+          const cp = $('#chatpage'); if (cp) cp.classList.add('on');
+        } else { chatReturn = null; Booking.open(it, Detail.getSelection()); }
+        handoff = null;
         return;
       }
       if (k === 'publish-task') { showPlaceholder('发布任务'); return; }
@@ -295,16 +668,22 @@ const Home = (() => {
     const p = e.target.closest('.tab[data-page]');
     if (p) {
       const pg = p.dataset.page;
-      $$('.tab[data-page]').forEach(x => x.classList.toggle('on', x === p));
-      if (pg !== 'home') {
-        showPlaceholder({ orders: '订单', messages: '消息', profile: '我的' }[pg] || pg);
-      } else {
-        goHomeTab();
+      // 「我的」进入私有个人主页 #mepage；订单/消息进入整页；首页回首页
+      if (pg === 'profile') {
+        $$('.tab[data-page]').forEach(x => x.classList.toggle('on', x === p));
+        closeListPages();
+        handoff = null;
+        if (typeof People !== 'undefined') People.openMe();
+        return;
       }
+      handoff = null;
+      if (pg === 'orders') { openOrders(); return; }
+      if (pg === 'messages') { openMessages(); return; }
+      goHomeTab();
       return;
     }
 
-    if (e.target.closest('#publish')) openSheet('sheet-publish');
+    if (e.target.closest('#publish')) { closeListPages(); handoff = null; openSheet('sheet-publish'); }
   }
 
   // 区域弹层的点击只作用于 #sheet-region 内部；清洁发布里的 hchip/citypick 在 #svcpage 内由 Publish 自己处理
@@ -375,6 +754,7 @@ const Home = (() => {
   function init() {
     tb = $('#topbar'); sc = $('#scroll'); kwEl = $('#kw'); kwclr = $('#kwclr');
     feedEl = $('#feed'); placepill = $('#placepill'); sortpill = $('#sortpill'); pullind = $('#pullind');
+    syncMsgDot();
 
     sc.addEventListener('scroll', () => {
       const y = sc.scrollTop;
@@ -383,13 +763,27 @@ const Home = (() => {
     }, { passive: true });
 
     document.addEventListener('click', onDocumentClick);
+    document.addEventListener('keydown', e => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      const el = e.target.closest && e.target.closest('#chatrole span');
+      if (el) { e.preventDefault(); el.click(); }
+    });
 
     const regionEl = $('#sheet-region');
     if (regionEl) regionEl.addEventListener('click', onRegionClick);
     const addrEl = $('#sheet-addr');
     if (addrEl) addrEl.addEventListener('click', onAddrClick);
 
-    $$('.seg .s').forEach(e => e.addEventListener('click', () => switchTab(e.dataset.k)));
+    $$('.seg .s').forEach(e => {
+      e.addEventListener('click', () => switchTab(e.dataset.k));
+      e.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); e.click(); }
+      });
+    });
+    const publishEl = $('#publish');
+    if (publishEl) publishEl.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); publishEl.click(); }
+    });
 
     kwEl.addEventListener('input', () => {
       Store.KW[Store.curK] = kwEl.value;
@@ -462,5 +856,5 @@ const Home = (() => {
     });
   }
 
-  return { init, render: renderFeed, renderFeed, switchTab };
+  return { init, render: renderFeed, renderFeed, switchTab, openOrders, openMessages, refreshLists: () => { syncMsgDot(); if (ordersPage && ordersPage.classList.contains('on')) renderOrders(); if (messagesPage && messagesPage.classList.contains('on')) renderMessages(); } };
 })();

@@ -18,38 +18,6 @@ const Publish = (() => {
     '民宿清洁': ['更换床单', '更换被套枕套', '更换毛巾', '补充洗漱用品', '清洗厨房用品', '清洗烤箱/冰箱', '拍摄清洁完成照片', '紧急加急服务'],
     '小时清洁': []
   };
-  const SVC_CAT_SPECS = {
-    '家具搬运': [
-      { k: 'vehicle', label: '车辆/工具', chips: ['无', '小车', 'SUV', '厢货', '拖车'] },
-      { k: 'crew', label: '可带几人', chips: ['1人', '2人', '3人+'] },
-      { k: 'floor', label: '楼层加价', chips: ['无', '一层 +20', '多层 +50'] }
-    ],
-    '机场接送': [
-      { k: 'airport', label: '机场', chips: ['悉尼机场', '墨尔本机场', '布里斯班机场', '珀斯机场'] },
-      { k: 'car', label: '车型', chips: ['轿车', 'SUV', '7座', '厢车'] },
-      { k: 'capacity', label: '人数/行李', chips: ['1人', '2人', '3人', '4人+'] }
-    ],
-    '作业辅导': [
-      { k: 'subject', label: '科目', chips: ['数学', '英语', '物理', '化学', '中文', '编程', '其它'] },
-      { k: 'grade', label: '年级段', chips: ['小学', '初中', '高中', '大学'] },
-      { k: 'mode', label: '方式', chips: ['线上', '线下'] }
-    ],
-    '生活管家': [
-      { k: 'tasks', label: '可做清单', chips: ['跑腿', '代买', '接送', '取送', '排队', '照看', '遛狗', '做饭'] }
-    ],
-    '租房服务': [
-      { k: 'services', label: '服务项目', chips: ['找房', '带看', '代办退租', '协助签约'] }
-    ],
-    '物品存储': [
-      { k: 'stype', label: '存储类型', chips: ['家里', '仓库'] },
-      { k: 'size', label: '可存大小', chips: ['1㎡以下', '1-3㎡', '3-10㎡', '10㎡+'] },
-      { k: 'minterm', label: '最短存放期', chips: ['1周', '1个月', '3个月'] },
-      { k: 'pickup', label: '上门取送', chips: ['是', '否'] }
-    ],
-    '其它': [
-      { k: 'note', label: '服务说明', chips: ['自定义', '其它'] }
-    ]
-  };
   const SVC_RENT_SPECS = [
     { k: 'rtype', label: '房型', chips: ['整租', '单间', 'Studio', '转租'] },
     { k: 'rooms', label: '几房几卫', chips: ['1房1卫', '2房1卫', '2房2卫', '3房2卫'] }
@@ -122,7 +90,7 @@ const Publish = (() => {
     (SVC_ADDONS[type] || []).forEach(n => { add[n] = ''; });
     const base = type === '小时清洁' ? { '1小时': '' } : { 'Apartment': '', 'House': '', 'Unit': '' };
     return {
-      type: type, title: '', desc: '', photos: 0, areaMode: 'radius', center: Store.myA, radius: '10km',
+      type: type, minUnits: type === '小时清洁' ? '2' : '1', title: '', desc: '', photos: 0, areaMode: 'radius', center: Store.myA, radius: '10km',
       city: '悉尼', subs: [], base: base, bed: { '2': '', '3': '', '4': '' }, bath: { '2': '', '3': '' },
       kitchen: { '2': '' }, hours: { '2': '', '3': '' }, addons: add
     };
@@ -132,6 +100,7 @@ const Publish = (() => {
     if (!svcDraft) return;
     const ti = $('#svc-title'); if (ti) svcDraft.title = ti.value;
     const de = $('#svc-desc'); if (de) svcDraft.desc = de.value;
+    const mn = $('#svc-minunits'); if (mn) svcDraft.minUnits = mn.value.trim();
   }
 
   function svcSetType(type) {
@@ -216,6 +185,7 @@ const Publish = (() => {
       h += '<div class="svcblock"><div class="svcblocktitle">清洁类型</div><div class="pubchips">' + SVC_TYPES.map(x => '<span class="pubchip' + (d.type === x ? ' on' : '') + '" data-svctype="' + esc(x) + '">' + esc(x) + '</span>').join('') + '</div></div>';
 
       h += '<div class="svcblock"><div class="svcblocktitle">设置价格</div>';
+      if (d.type === '小时清洁') h += minUnitsInput('svc-minunits', d.minUnits);
       svcBaseRows().forEach(k => {
         const v = svcDimVal('base', k);
         h += '<div class="svcrow" data-svcpriceedit="base|' + esc(k) + '"><span>' + esc(svcBaseLabel(k)) + '</span><em>' + (v !== '' ? 'A$' + esc(v) + ' ›' : '去设置 ›') + '</em></div>';
@@ -269,15 +239,46 @@ const Publish = (() => {
     }
   }
 
+  // 清洁发布仍沿用旧表单；写回统一规格（整数分）。发布前统一校验金额。
+  function svcPricing(d) {
+    const hourly = d.type === '小时清洁';
+    const cents = v => {
+      const n = Number(v);
+      return v !== '' && v != null && Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
+    };
+    const price = hourly ? d.base['1小时'] : (d.base.Apartment || Object.values(d.base).find(v => v !== '' && v != null) || '0');
+    const base = hourly ? { '清洁服务': Math.max(0, Math.round(Number(price) * 100) || 0) } : Object.fromEntries(Object.entries(d.base).filter(([, v]) => v !== '' && v != null && Number(v) >= 0).map(([k, v]) => [k, Math.round(Number(v) * 100)]));
+    const dims = {};
+    if (!hourly) {
+      dims['卧室'] = Object.assign({ '1室': 0 }, Object.fromEntries(Object.entries(d.bed || {}).filter(([, v]) => v !== '' && v != null && Number(v) >= 0).map(([k, v]) => [k + '室', Math.round(Number(v) * 100)])));
+      dims['卫生间'] = Object.assign({ '1卫': 0 }, Object.fromEntries(Object.entries(d.bath || {}).filter(([, v]) => v !== '' && v != null && Number(v) >= 0).map(([k, v]) => [k + '卫', Math.round(Number(v) * 100)])));
+      dims['厨房'] = Object.assign({ '1厨': 0 }, Object.fromEntries(Object.entries(d.kitchen || {}).filter(([, v]) => v !== '' && v != null && Number(v) >= 0).map(([k, v]) => [k + '厨', Math.round(Number(v) * 100)])));
+    } else {
+      dims['时长'] = Object.assign({ '1小时': 0 }, Object.fromEntries(Object.entries(d.hours || {}).filter(([, v]) => v !== '' && v != null && Number(v) >= 0).map(([k, v]) => [k + '小时', Math.round(Number(v) * 100)])));
+    }
+    const addons = Object.keys(d.addons || {}).filter(n => d.addons[n] !== '' && d.addons[n] != null && Number.isFinite(Number(d.addons[n])) && Number(d.addons[n]) >= 0)
+      .map(name => ({ name, priceCents: cents(d.addons[name]), qtyEnabled: true }));
+    return { price: String(price), pricing: { baseLabel: hourly ? '基础价' : '房屋类型', unit: hourly ? '小时' : '次', minUnits: hourly ? positiveInteger(d.minUnits) : 1, base, dims, addons, infoDims: {} } };
+  }
+
   function svcPublish() {
     if (!svcDraft) return;
     svcCapture();
     const d = svcDraft;
-    const price = d.base.Apartment || d.base['1小时'] || Object.values(d.base).find(v => v !== '') || '0';
+    let price, pricing;
+    try {
+      ['base', 'bed', 'bath', 'kitchen', 'hours', 'addons'].forEach(key => {
+        Object.values(d[key] || {}).forEach(v => { if (v !== '') priceCents(v, key === 'base'); });
+      });
+      ({ price, pricing } = svcPricing(d));
+      if (Object.keys(pricing.base).length) price = String(Math.min(...Object.values(pricing.base)) / 100);
+    } catch (error) { alert(error.message); return; }
+    const valid = Object.keys(pricing.base).length > 0 && Object.values(pricing.base).every(v => Number.isInteger(v) && v > 0);
+    if (!valid) { alert('请至少设置一个大于 0 的基础价'); return; }
     Store.addService({
-      h: 120, c: '#EADFD3', img: d.type, t: d.title || ('专业' + d.type), p: '$' + price + '/次', v: '我 · 刚刚',
-      num: String(price), unit: '/次', seller: '我', av: '我', loc: Store.myA, sub: d.type, cat: '清洁服务', desc: d.desc,
-      spec: { base: d.base, bed: d.bed, bath: d.bath, kitchen: d.kitchen, hours: d.hours, addons: d.addons }
+      h: 120, c: '#EADFD3', img: d.type, t: d.title || ('专业' + d.type), p: '$' + price + '/' + pricing.unit, v: '我 · 刚刚',
+      num: String(price), unit: '/' + pricing.unit, seller: '我', av: '我', loc: Store.myA, sub: d.type, cat: '清洁服务', desc: d.desc,
+      spec_pricing: pricing
     });
     const sp = $('#svcpage'); if (sp) sp.classList.remove('on');
     Store.curK = 'service'; Store.catSel = '清洁服务'; Store.tabCat.service = '清洁服务';
@@ -286,11 +287,68 @@ const Publish = (() => {
   }
 
   // ===== 其它类目 / 房屋租赁 =====
+
+  function minUnitsInput(id, value) {
+    return '<label class="publabel" for="' + id + '">起步小时数</label><input class="pubinput" id="' + id + '" inputmode="numeric" value="' + esc(value) + '"><div class="pubhint">整数，最少 1 小时；不足起步小时数按起步计价。</div>';
+  }
+
+  function positiveInteger(value) {
+    if (!/^\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) < 1) throw new Error('起步小时数必须是至少 1 的整数');
+    return Number(value);
+  }
+
+  function priceCents(value, base) {
+    const text = String(value).trim();
+    if (!/^\d+(?:\.\d{1,2})?$/.test(text)) throw new Error('价格须为非负数字，最多两位小数，不支持折扣');
+    const cents = Math.round(Number(text) * 100);
+    if (!Number.isSafeInteger(cents) || (base && cents <= 0)) throw new Error(base ? '基础价必须大于 0' : '金额超出有效范围');
+    return cents;
+  }
+
+  function priceRows(rows, group, disabled) {
+    return rows.map((r, i) => '<div class="gspec-row" data-price-group="' + group + '" data-row="' + i + '"><label><input class="gspec-keep" type="checkbox"' + (r.keep ? ' checked' : '') + (disabled ? ' disabled' : '') + '> ' + esc(r.name) + '</label><span>A$</span><input class="gspec-price pubinput" aria-label="' + esc(r.name) + '价格" inputmode="decimal" placeholder="未提供" value="' + esc(r.price) + '"' + (disabled ? ' disabled' : '') + '></div>').join('');
+  }
+
+  function generalPricing(d) {
+    const priced = (rows, base) => Object.fromEntries(rows.filter(r => r.keep && r.price !== '').map(r => [r.name, priceCents(r.price, base)]));
+    const sp = { baseLabel: d.baseLabel, unit: d.priceMode, minUnits: d.priceMode === '小时' ? positiveInteger(d.minUnits) : 1,
+      base: priced(d.base, true), dims: {}, addons: [], infoDims: {} };
+    if (!Object.keys(sp.base).length) throw new Error('请至少设置一个大于 0 的基础价');
+    d.dims.filter(dim => dim.keep).forEach(dim => {
+      const opts = priced(dim.rows, false);
+      if (!Object.values(opts).includes(0)) throw new Error(dim.name + '：请补回至少一个 0 元选项，或删除整个维度');
+      sp.dims[dim.name] = opts;
+    });
+    d.info.forEach(dim => {
+      const opts = dim.rows.filter(r => r.keep).map(r => r.name);
+      if (!opts.length) throw new Error(dim.name + '：至少保留一个选项');
+      sp.infoDims[dim.name] = opts;
+    });
+    const addons = d.standard.filter(a => a.keep).concat(d.addons).filter(a => a.price !== '');
+    if (addons.length > 6) throw new Error('附加项最多 6 项（含标准项）');
+    const names = new Set();
+    sp.addons = addons.map(a => {
+      if (!a.name || names.has(a.name)) throw new Error('附加项名称必填且不能重复');
+      names.add(a.name);
+      return { name: a.name, priceCents: priceCents(a.price, false), qtyEnabled: false };
+    });
+    if (!(ServiceSpec.quote(sp, ServiceSpec.initialSelection(sp)).subtotal > 0)) throw new Error('规格无法有效计价，请检查价格与选项');
+    return sp;
+  }
+
   function gDraftNew(cat) {
     if (cat === '房屋租赁') {
       return { cat: cat, title: '', desc: '', photos: 0, rtype: '整租', rooms: '1房1卫', rent: '', unit: '周', deposit: '', date: '', minterm: '', bills: '' };
     }
-    return { cat: cat, title: '', desc: '', photos: 0, priceMode: '次', base: '', spec: {}, addons: [], areaMode: 'radius', center: Store.myA, radius: '10km' };
+    const def = APP_CONFIG.SERVICE_SPEC_DEFS[cat];
+    const rows = opts => Object.entries(opts || {}).map(([name, cents]) => ({ name, price: String(cents / 100), keep: true }));
+    return { cat, title: '', desc: '', photos: 0, priceMode: def.unit, minUnits: String(def.minUnits || 1),
+      baseLabel: def.baseLabel, base: rows(def.base).map(r => ({ ...r, price: '' })),
+      dims: Object.entries(def.dims || {}).map(([name, opts]) => ({ name, keep: true, rows: rows(opts) })),
+      info: Object.entries(def.infoDims || {}).map(([name, opts]) => ({ name, rows: opts.map(name => ({ name, keep: true })) })),
+      standard: (def.addons || []).map(a => ({ name: a.name, price: String(a.priceCents / 100), keep: false })),
+      addons: [], areaMode: 'radius', center: Store.myA, radius: '10km' };
+
   }
 
   function openGeneralDraft(cat) { svcCat = cat; gDraft = gDraftNew(cat); }
@@ -302,23 +360,18 @@ const Publish = (() => {
   }
 
   function renderGeneralForm(d) {
-    let h = '';
-    h += '<div class="svcblock"><div class="svcblocktitle">计价方式与基础价</div><div class="pubchips">' + ['小时', '次', '总价'].map(m =>
-      '<span class="pubchip' + (d.priceMode === m ? ' on' : '') + '" data-gmode data-v="' + esc(m) + '">' + esc(m) + '</span>'
-    ).join('') + '</div><div class="pubpricewrap" style="margin-top:8px"><input id="g-base" class="pubprice" inputmode="decimal" placeholder="基础价" value="' + esc(d.base) + '"><span class="aud">AUD</span></div></div>';
-
-    const specs = SVC_CAT_SPECS[d.cat] || [];
-    if (specs.length) {
-      h += '<div class="svcblock"><div class="svcblocktitle">补充服务信息</div>';
-      specs.forEach(f => {
-        h += '<div class="pubhint" style="margin-top:10px">' + esc(f.label) + '</div><div class="pubchips">' + f.chips.map(c =>
-          '<span class="pubchip' + (d.spec[f.k] === c ? ' on' : '') + '" data-gspec="' + esc(f.k) + '" data-v="' + esc(c) + '">' + esc(c) + '</span>'
-        ).join('') + '</div>';
-      });
-      h += '</div>';
-    }
-
-    h += '<div class="svcblock"><div class="svcblocktitle">加价项（≤6）</div><div id="gaddons">' + renderAddons(d) + '</div><div class="pubhint" style="cursor:pointer;color:#D8473A" id="gaddon-add">＋ 添加加价项</div></div>';
+    let h = '<div class="svcblock"><div class="svcblocktitle">补充服务信息</div><div class="pubhint">勾选保留提供的选项；空价表示不提供。金额为 A$，最多两位小数。</div><div class="publabel">计价单位</div><div class="pubchips">';
+    h += (d.cat === '其它' ? ['小时', '次', '总价'] : ['小时', '次', '周', '月', '总价']).map(m =>
+      '<span class="pubchip' + (d.priceMode === m ? ' on' : '') + '" data-gmode data-v="' + esc(m) + '">' + esc(m) + '</span>').join('') + '</div>';
+    if (d.priceMode === '小时') h += minUnitsInput('g-minunits', d.minUnits);
+    h += '<div class="publabel">' + esc(d.baseLabel) + ' · 基础价（至少一项）</div>' + priceRows(d.base, 'base');
+    d.dims.forEach((dim, i) => {
+      h += '<div class="gspec-dim" data-dim-index="' + i + '"><label class="publabel"><input type="checkbox" data-dim-keep="' + i + '"' + (dim.keep ? ' checked' : '') + '> 保留加价维度：' + esc(dim.name) + '</label><div class="pubhint">保留时至少提供一个 0 元选项；取消勾选可删除整个维度。</div>' + priceRows(dim.rows, 'dim-' + i, !dim.keep) + '</div>';
+    });
+    d.info.forEach((dim, i) => {
+      h += '<div class="publabel">' + esc(dim.name) + '（不计价，至少保留一项）</div><div class="pubchips">' + dim.rows.map((r, j) => '<label class="gspec-info"><input type="checkbox" data-info="' + i + '" data-row="' + j + '"' + (r.keep ? ' checked' : '') + '> ' + esc(r.name) + '</label>').join('') + '</div>';
+    });
+    h += '</div><div class="svcblock"><div class="svcblocktitle">附加项（标准 + 自定义最多 6 项）</div>' + priceRows(d.standard, 'standard') + '<div id="gaddons">' + renderAddons(d) + '</div><button type="button" class="pubchip" id="gaddon-add">＋ 添加自定义附加项</button></div>';
     h += '<div class="svcblock"><div class="svcblocktitle">服务区域</div><div class="pubchips" style="margin-bottom:8px"><span class="pubchip' + (d.areaMode === 'radius' ? ' on' : '') + '" data-garea data-v="radius">按服务半径</span><span class="pubchip' + (d.areaMode === 'city' ? ' on' : '') + '" data-garea data-v="city">按市区</span></div><div style="font-size:13px;font-weight:700;margin:4px 0">' + esc(d.center) + '</div><div class="pubchips">' + ['5km', '10km', '20km', '50km', '不限'].map(r =>
       '<span class="pubchip' + (d.radius === r ? ' on' : '') + '" data-gradius data-v="' + esc(r) + '">' + esc(r) + '</span>'
     ).join('') + '</div></div>';
@@ -379,17 +432,19 @@ const Publish = (() => {
     }
 
     const pm = scope.querySelector('[data-gmode].pubchip.on'); if (pm) gDraft.priceMode = pm.dataset.v;
-    const gb = $('#g-base'); if (gb) gDraft.base = gb.value.trim();
-    (SVC_CAT_SPECS[gDraft.cat] || []).forEach(f => {
-      const el = scope.querySelector('[data-gspec="' + f.k + '"].pubchip.on');
-      gDraft.spec[f.k] = el ? el.dataset.v : '';
+    const mn = $('#g-minunits'); if (mn) gDraft.minUnits = mn.value.trim();
+    const groups = { base: gDraft.base, standard: gDraft.standard };
+    gDraft.dims.forEach((dim, i) => { groups['dim-' + i] = dim.rows; });
+    scope.querySelectorAll('[data-price-group]').forEach(row => {
+      const r = groups[row.dataset.priceGroup][Number(row.dataset.row)];
+      r.keep = row.querySelector('.gspec-keep').checked;
+      r.price = row.querySelector('.gspec-price').value.trim();
     });
-    gDraft.addons = [];
-    scope.querySelectorAll('.gaddon').forEach(row => {
-      const n = row.querySelector('.gaddon-name').value.trim();
-      const pr = row.querySelector('.gaddon-price').value.trim();
-      if (n && pr) gDraft.addons.push({ name: n, price: pr });
-    });
+    scope.querySelectorAll('[data-dim-keep]').forEach(el => { gDraft.dims[Number(el.dataset.dimKeep)].keep = el.checked; });
+    scope.querySelectorAll('[data-info]').forEach(el => { gDraft.info[Number(el.dataset.info)].rows[Number(el.dataset.row)].keep = el.checked; });
+    gDraft.addons = Array.from(scope.querySelectorAll('.gaddon'), row => ({
+      name: row.querySelector('.gaddon-name').value.trim(), price: row.querySelector('.gaddon-price').value.trim()
+    }));
     const ga = scope.querySelector('[data-garea].pubchip.on'); if (ga) gDraft.areaMode = ga.dataset.v;
     const gr = scope.querySelector('[data-gradius].pubchip.on'); if (gr) gDraft.radius = gr.dataset.v;
   }
@@ -398,22 +453,24 @@ const Publish = (() => {
     if (!gDraft) return;
     gCapture();
     const d = gDraft;
-    let price, title, unit;
+    let price, title, unit, pricing;
     if (d.cat === '房屋租赁') {
       price = d.rent || '0';
       title = d.title || ('出租 ' + d.rtype + ' ' + d.rooms);
       unit = '/' + (d.unit || '周');
     } else {
-      price = d.base || '0';
+      try { pricing = generalPricing(d); } catch (error) { alert(error.message); return; }
+      price = String(Math.min(...Object.values(pricing.base)) / 100);
       title = d.title || ('专业' + d.cat);
-      unit = (d.priceMode === '小时' ? '/小时' : '/次');
+      unit = d.priceMode === '总价' ? '' : '/' + d.priceMode;
     }
     Store.addService({
       h: 120, c: '#EADFD3', img: d.cat, t: title, p: '$' + price + unit, v: '我 · 刚刚', num: price, unit: unit,
-      seller: '我', av: '我', loc: Store.myA, sub: (d.cat === '房屋租赁' ? d.rtype : d.cat), cat: d.cat, desc: d.desc
+      seller: '我', av: '我', loc: Store.myA, sub: (d.cat === '房屋租赁' ? d.rtype : d.cat), cat: d.cat, desc: d.desc, ...(pricing ? { spec_pricing: pricing } : {})
     });
     const sp = $('#svcpage'); if (sp) sp.classList.remove('on');
     Store.curK = 'service'; Store.catSel = d.cat; Store.tabCat.service = d.cat;
+    Store.rSub = ''; Store.distSel = ''; Store.sortSel = ''; Store.KW.service = '';
     Home.renderFeed();
     const sc = $('#scroll'); if (sc) sc.scrollTop = 0;
   }
@@ -532,22 +589,13 @@ const Publish = (() => {
     }
 
     const mc = e.target.closest('[data-gmode]');
-    if (mc) {
-      $$('#svcpage [data-gmode]').forEach(x => x.classList.remove('on'));
-      mc.classList.add('on');
-      return;
-    }
-
-    const spc = e.target.closest('[data-gspec]');
-    if (spc) {
-      const k = spc.dataset.gspec;
-      $$('#svcpage [data-gspec]').forEach(x => { if (x.dataset.gspec === k) x.classList.remove('on'); });
-      spc.classList.add('on');
-      return;
-    }
+    if (mc) { gCapture(); gDraft.priceMode = mc.dataset.v; renderOtherForm(); return; }
+    if (e.target.closest('[data-dim-keep]')) { gCapture(); renderOtherForm(); return; }
 
     if (e.target.closest('#gaddon-add')) {
       const box = $('#gaddons');
+      gCapture();
+      if (gDraft.standard.filter(a => a.keep && a.price !== '').length + gDraft.addons.length >= 6) { alert('附加项最多 6 项（含标准项）'); return; }
       if (box && box.querySelectorAll('.gaddon').length < 6) {
         box.insertAdjacentHTML('beforeend', '<div class="gaddon pubpricewrap" style="margin-top:6px"><input class="gaddon-name" placeholder="名称"><input class="gaddon-price" inputmode="decimal" placeholder="加价"><span class="gaddon-del" style="cursor:pointer;color:#D8473A;padding:0 4px">✕</span></div>');
       }

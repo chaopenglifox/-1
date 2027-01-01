@@ -42,3 +42,12 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .svcblocktitle{font-size:13px;font-weight:800;margin-bottom:6px}
 .svcrow{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line-soft);font-size:13px;cursor:pointer;gap:8px}
 .svcrow em{font-style:normal;color:var(--muted);font-size:12px;white-space:nowrap}
+
+/* 规格维度库发布表单 */
+.gspec-row{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px}
+.gspec-row label{flex:1;min-width:0;overflow-wrap:anywhere}
+.gspec-row .gspec-price{width:96px;flex:none;padding:9px}
+.gspec-row input[type=checkbox],.gspec-info input,.gspec-dim input[type=checkbox]{accent-color:var(--red)}
+.gspec-info{font-size:13px;padding:6px 0}
+.gspec-row:has(input:disabled){opacity:.5}
+#gaddon-add{margin-top:10px}

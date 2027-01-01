@@ -31,8 +31,8 @@
   /* 7) 弹层：最大宽 680px 并水平居中，仍贴底、仍盖在 .overlay 之上 */
   .sheet{left:0;right:0;margin:0 auto;max-width:680px}
 
-  /* 8) 聊天 / 发布服务 / 发布二手页：居中限宽 720px，保留原 top/bottom/z-index；.imgview 不在此列，仍铺满 .app */
-  .chatpage,.svcpage,.pubpage{left:50%;right:auto;transform:translateX(-50%);width:min(100%,720px);box-shadow:0 0 0 100vmax rgba(30,26,23,.35)}
+  /* 8) 聊天 / 任务整页 / 人物主页（公开 + 私有）/ 发布服务 / 发布二手页：居中限宽 720px，保留原 top/bottom/z-index；.imgview 不在此列，仍铺满 .app */
+  .chatpage,.taskpage,.svcpage,.pubpage,.userpage,.mepage{left:50%;right:auto;transform:translateX(-50%);width:min(100%,720px);box-shadow:0 0 0 100vmax rgba(30,26,23,.35)}
 
   /* 9) 宽屏细节微调（纯视觉） */
   .rechead b{font-size:20px}

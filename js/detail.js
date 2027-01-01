@@ -1,149 +1,158 @@
-/* 详情弹层：按 data-t 在 DATA 中查找；照片/描述置顶；服务范围；规格与加价项动态生成；价格实时变化 */
+/* 详情弹层：服务规格单选/多选、实时算价；房屋租赁只联系房东。 */
 const Detail = (() => {
   'use strict';
 
-  let curDetail = null;
-  let detailSel = null;
-  let detailPhotos = [];
+  let curDetail = null, detailSel = null, detailPhotos = [];
+  const isRental = it => !!(it && it.cat === '房屋租赁');
 
   function photoList(it) {
     if (!it) return [];
     if (it.photos && it.photos.length) return it.photos.slice();
-    if (it.cat && CATIMG[it.cat]) return [CATIMG[it.cat]];
-    return [];
+    return it.cat && CATIMG[it.cat] ? [CATIMG[it.cat]] : [];
   }
 
   function renderPhotos(it) {
-    const ps = photoList(it);
-    detailPhotos = ps;
+    detailPhotos = photoList(it);
     const box = $('#dt-photos');
-    if (!box) return;
-    box.innerHTML = ps.map((src, i) => '<div class="dt-photo" data-dphoto="' + i + '"><img src="' + esc(src) + '" alt=""></div>').join('');
+    if (box) box.innerHTML = detailPhotos.map((src, i) => '<div class="dt-photo" data-dphoto="' + i + '"><img src="' + esc(src) + '" alt=""></div>').join('');
   }
 
-  function row(label, dim, sel, opts) {
-    let h = '<div class="drow"><div class="dlabel">' + esc(label) + '</div><div class="sh-chips">';
-    opts.forEach(o => {
-      h += '<span class="sh-chip' + (sel[dim] === o.k ? ' on' : '') + '" data-dspec="' + esc(dim) + '" data-k="' + esc(o.k) + '">' + esc(o.txt) + '</span>';
+  function row(label, group, name, options, selected, hint) {
+    return '<div class="drow"><div class="dlabel">' + esc(label) + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</div><div class="sh-chips" role="radiogroup" aria-label="' + esc(label) + '">' +
+      options.map(o => '<span class="sh-chip' + (selected === o.k ? ' on' : '') + '" role="radio" aria-checked="' + (selected === o.k) + '" tabindex="0" data-dspec="' + esc(name) + '" data-group="' + group + '" data-k="' + esc(o.k) + '">' + esc(o.label) + '</span>').join('') + '</div></div>';
+  }
+
+  function dimsHTML(sp, sel) {
+    let h = row(sp.baseLabel || '基础选项', 'base', 'base', Object.entries(sp.base).map(([k, cents]) => ({ k, label: k + ' ' + ServiceSpec.money(cents) })), sel.base);
+    ServiceSpec.dimsOf(sp).forEach(([name, opts], i) => {
+      const hint = ServiceSpec.hoursOnly(sp) && name === '时长' ? '起步 ' + ServiceSpec.minUnits(sp) + ' 小时' : '';
+      h += row(name, 'dims', name, Object.entries(opts).map(([k, cents]) => ({ k, label: k + (cents ? ' +' + ServiceSpec.money(cents) : ' 不加价') })), sel.dims[name], hint);
     });
-    return h + '</div></div>';
-  }
-
-  function updatePrice() {
-    const it = curDetail;
-    const el = $('#dt-price');
-    if (!el) return;
-    if (!it) { el.textContent = ''; return; }
-    el.textContent = 'A$' + Rules.detailTotalFor(it, detailSel || Rules.initialDetailSel(it)) + (it.unit || '');
+    ServiceSpec.infoOf(sp).forEach(([name, opts], i) => {
+      h += row(name, 'info', name, opts.map(k => ({ k, label: k })), sel.info[name]);
+    });
+    if (!ServiceSpec.fixedQty(sp)) h += '<div class="drow"><div class="dlabel">数量（' + esc(sp.unit) + '）</div><div class="qty dqty"><button type="button" data-dqty="-1" aria-label="减少数量"' + (sel.qty <= 1 ? ' disabled' : '') + '>−</button><output>' + sel.qty + '</output><button type="button" data-dqty="1" aria-label="增加数量">＋</button></div></div>';
+    return h || '<div class="sh-pv">无</div>';
   }
 
   function renderSpec() {
-    const it = curDetail, sp = it && it.spec;
-    const specBox = $('#dt-spec'), addBox = $('#dt-addons');
-    if (!detailSel) detailSel = Rules.initialDetailSel(it);
-    const sel = detailSel;
-    if (!sp || !sp.base) {
-      if (specBox) specBox.innerHTML = '<div class="sh-pv">无</div>';
+    const it = curDetail, sp = it && it.spec_pricing, specBox = $('#dt-spec'), addBox = $('#dt-addons');
+    if (!detailSel) detailSel = sp ? ServiceSpec.initialSelection(sp) : null;
+    const sel = detailSel, action = $('#sheet-detail [data-go]');
+    if (action) action.textContent = isRental(it) ? '联系房东' : '预约';
+    if (!sp || !sel) {
+      if (specBox) specBox.innerHTML = '<div class="sh-pv">' + (isRental(it) ? '联系房东了解房源详情' : '无') + '</div>';
       if (addBox) addBox.innerHTML = '<div class="sh-pv">无</div>';
       updatePrice();
       return;
     }
-
-    const ks = Object.keys(sp.base), hourly = (ks.length === 1 && ks[0] === '1小时');
-    let h = '';
-    if (hourly) {
-      h += row('时长', 'hours', sel, [{ k: '1', txt: '1小时' }].concat(
-        Rules.nonEmptyKeys(sp.hours).map(k => ({ k: k, txt: k + '小时 +$' + sp.hours[k] }))
-      ));
-    } else {
-      h += row('房屋类型', 'house', sel, ks.map(k => ({ k: k, txt: Rules.specBaseLabel(k) + (sp.base[k] ? ' A$' + sp.base[k] : '') })));
-      h += row('卧室', 'bed', sel, [{ k: '1', txt: '1室' }].concat(
-        Rules.nonEmptyKeys(sp.bed).map(k => ({ k: k, txt: k + '室 +$' + sp.bed[k] }))
-      ));
-      h += row('卫生间', 'bath', sel, [{ k: '1', txt: '1卫' }].concat(
-        Rules.nonEmptyKeys(sp.bath).map(k => ({ k: k, txt: k + '卫 +$' + sp.bath[k] }))
-      ));
-      h += row('厨房', 'kitchen', sel, [{ k: '1', txt: '1厨' }].concat(
-        Rules.nonEmptyKeys(sp.kitchen).map(k => ({ k: k, txt: k + '厨 +$' + sp.kitchen[k] }))
-      ));
-    }
-    if (specBox) specBox.innerHTML = h;
-
-    const aks = Rules.nonEmptyKeys(sp.addons);
+    if (specBox) specBox.innerHTML = dimsHTML(sp, sel);
     if (addBox) {
-      if (aks.length) {
-        addBox.innerHTML = '<div class="sh-chips">' + aks.map(n =>
-          '<span class="sh-chip' + (sel.addons && sel.addons[n] ? ' on' : '') + '" data-daddon="' + esc(n) + '">' + esc(n) + ' +$' + esc(sp.addons[n]) + '</span>'
-        ).join('') + '</div>';
-      } else {
-        addBox.innerHTML = '<div class="sh-pv">无</div>';
-      }
+      addBox.innerHTML = sp.addons.length ? sp.addons.map((a, i) => {
+        const picked = sel.addons.find(x => x.name === a.name);
+        return '<div class="daddon"><span class="sh-chip' + (picked ? ' on' : '') + '" role="checkbox" aria-checked="' + !!picked + '" tabindex="0" data-daddon="' + esc(a.name) + '">' + esc(a.name) + ' +' + ServiceSpec.money(a.priceCents) + (a.qtyEnabled ? ' × ' + (picked ? picked.qty : 1) : '') + '</span>' +
+          (a.qtyEnabled && picked ? '<span class="qty dqty"><button type="button" data-daddonqty="' + esc(a.name) + '" data-delta="-1" aria-label="减少' + esc(a.name) + '"' + (picked.qty <= 1 ? ' disabled' : '') + '>−</button><output>' + picked.qty + '</output><button type="button" data-daddonqty="' + esc(a.name) + '" data-delta="1" aria-label="增加' + esc(a.name) + '">＋</button></span>' : '') + '</div>';
+      }).join('') : '<div class="sh-pv">无</div>';
     }
     updatePrice();
   }
 
+  function updatePrice() {
+    const it = curDetail, el = $('#dt-price');
+    if (!el) return;
+    if (isRental(it) || !it || !it.spec_pricing) { el.textContent = isRental(it) ? '' : (it ? 'A$' + esc(it.num) + esc(it.unit || '') : ''); return; }
+    const sp = it.spec_pricing, sel = detailSel || ServiceSpec.initialSelection(sp), q = ServiceSpec.quote(sp, sel);
+    let t = '商品小计 ' + ServiceSpec.money(q.subtotal);
+    if (ServiceSpec.fixedQty(sp) || q.effectiveQty !== sel.qty) t += ' · 起步 ' + ServiceSpec.minUnits(sp) + ' 小时';
+    if (ServiceSpec.fixedQty(sp)) t += '（数量固定 1，按所选时长）';
+    else t += ' · ' + sel.qty + ' ' + sp.unit;
+    el.textContent = t;
+  }
+
   function openDetailSheet(c) {
-    const t = c.dataset.t;
-    const it = [].concat(DATA.service, DATA.item, DATA.task).find(x => x.t === t);
+    const t = c.dataset.t, seller = c.dataset.seller;
+    const it = [].concat(DATA.service, DATA.item, DATA.task).find(x => x.t === t && (!seller || x.seller === seller));
     curDetail = it || null;
     detailSel = null;
-
     const titleEl = $('#dt-title'); if (titleEl) titleEl.textContent = t;
-    const provEl = $('#dt-prov'); if (provEl) provEl.textContent = (c.dataset.seller || '') + ' · 已完成 38 单';
-
+    const sellerName = seller || (it && it.seller) || '';
+    const provEl = $('#dt-prov');
+    if (provEl) {
+      const u = typeof USERS !== 'undefined' ? (sellerName === '我' ? ME : USERS[sellerName]) : null;
+      const done = (u && u.public && u.public.doneCount != null) ? u.public.doneCount : 38;
+      provEl.dataset.user = sellerName;
+      provEl.textContent = sellerName + ' · 已完成 ' + done + ' 单 ›';
+    }
     const desc = (it && (it.desc || it.d)) || '';
     const descEl = $('#dt-desc'); if (descEl) descEl.textContent = desc;
     renderPhotos(it);
-    const hasPhoto = detailPhotos.length > 0;
     const descSec = $('#dt-desc-sec');
-    if (descSec) descSec.style.display = (desc || hasPhoto) ? 'block' : 'none';
-
-    const areaEl = $('#dt-area');
-    if (areaEl) areaEl.textContent = ((it && it.loc) || 'Sydney') + ' 周边 ›';
+    if (descSec) descSec.style.display = (desc || detailPhotos.length) ? 'block' : 'none';
+    const areaEl = $('#dt-area'); if (areaEl) areaEl.textContent = ((it && it.loc) || 'Sydney') + ' 周边 ›';
     renderSpec();
     openSheet('sheet-detail');
   }
 
+  // 从公开人物页返回时重新打开同一张详情；已有选择保留。
+  function openCurrent() {
+    if (!curDetail) return;
+    const prev = detailSel && JSON.parse(JSON.stringify(detailSel));
+    openDetailSheet({ dataset: { t: curDetail.t, seller: curDetail.seller || '' } });
+    if (prev) { detailSel = prev; renderSpec(); }
+  }
+
+  function pickedAddon(ad) {
+    const n = ad.dataset.daddon, i = detailSel.addons.findIndex(a => a.name === n);
+    if (i >= 0) detailSel.addons.splice(i, 1); else detailSel.addons.push({ name: n, qty: 1 });
+    renderSpec();
+  }
+
   function onDocumentClick(e) {
-    const chip = e.target.closest('#dt-spec .sh-chip');
-    if (chip) {
-      if (!detailSel) detailSel = Rules.initialDetailSel(curDetail);
-      const dim = chip.dataset.dspec, k = chip.dataset.k;
-      if (dim && k) { detailSel[dim] = k; renderSpec(); }
+    const qtyButton = e.target.closest('#dt-spec [data-dqty]');
+    if (qtyButton && detailSel) {
+      detailSel.qty = Math.max(1, Math.min(1000000, detailSel.qty + Number(qtyButton.dataset.dqty)));
+      renderSpec();
       return;
     }
-    const ad = e.target.closest('#dt-addons .sh-chip');
-    if (ad) {
-      if (!detailSel) detailSel = Rules.initialDetailSel(curDetail);
-      const n = ad.dataset.daddon;
-      if (n) {
-        detailSel.addons = detailSel.addons || {};
-        if (detailSel.addons[n]) delete detailSel.addons[n]; else detailSel.addons[n] = true;
-        renderSpec();
-      }
+    const chip = e.target.closest('#dt-spec [data-dspec]');
+    if (chip && detailSel) {
+      const group = chip.dataset.group, name = chip.dataset.dspec, key = chip.dataset.k;
+      if (group === 'base') detailSel.base = key;
+      else if (group === 'dims') detailSel.dims[name] = key;
+      else if (group === 'info') detailSel.info[name] = key;
+      renderSpec();
+      return;
+    }
+    const ad = e.target.closest('#dt-addons [data-daddon]');
+    if (ad && detailSel) {
+      pickedAddon(ad);
+      return;
+    }
+    if (e.target.closest('[data-daddonqty]')) {
+      const qb = e.target.closest('[data-daddonqty]');
+      const entry = detailSel && detailSel.addons.find(a => a.name === qb.dataset.daddonqty);
+      if (entry) { entry.qty += Number(qb.dataset.delta); if (entry.qty < 1) entry.qty = 1; renderSpec(); }
       return;
     }
     const ph = e.target.closest('[data-dphoto]');
     if (ph) {
       const src = detailPhotos[+ph.dataset.dphoto];
-      if (src) {
-        const img = $('#imgview-img'); if (img) img.src = src;
-        const iv = $('#imgview'); if (iv) iv.classList.add('on');
-      }
+      if (src) { const img = $('#imgview-img'); if (img) img.src = src; const iv = $('#imgview'); if (iv) iv.classList.add('on'); }
       return;
     }
-    if (e.target.closest('#imgview')) {
-      const iv = $('#imgview'); if (iv) iv.classList.remove('on');
-    }
+    if (e.target.closest('#imgview')) { const iv = $('#imgview'); if (iv) iv.classList.remove('on'); }
   }
 
-  function init() { document.addEventListener('click', onDocumentClick); }
+  function onDocumentKeydown(e) {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    const chip = e.target.closest && e.target.closest('#dt-spec [data-dspec], #dt-addons [data-daddon]');
+    if (chip) { e.preventDefault(); chip.click(); }
+  }
 
-  return {
-    init,
-    openSheet: openDetailSheet,
-    getCurrent: () => curDetail,
-    getSelection: () => detailSel,
-    photoList
-  };
+  function init() {
+    document.addEventListener('click', onDocumentClick);
+    document.addEventListener('keydown', onDocumentKeydown);
+  }
+
+  return { init, openSheet: openDetailSheet, openCurrent, isRental, getCurrent: () => curDetail, getSelection: () => detailSel, photoList };
 })();
